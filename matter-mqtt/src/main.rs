@@ -1,4 +1,4 @@
-//! Spike: a Matter controller with its own fabric.
+//! A Matter controller with its own fabric.
 //!
 //! Subscribes to every commissioned node and prints one line per report,
 //! `<mqtt topic> <json payload>` (the MQTT publish replaces the println once
@@ -26,7 +26,7 @@ use clap::Parser;
 use matter_controller::{AttestationTrust, FabricConfig, FileStore, MatterController, MatterTime};
 
 #[derive(Parser)]
-#[command(about = "Matter fabric -> MQTT spike")]
+#[command(about = "Matter fabric -> MQTT")]
 struct Args {
     /// Controller state: fabric root CA, own credentials, commissioned nodes.
     /// Losing this file means losing the fabric.

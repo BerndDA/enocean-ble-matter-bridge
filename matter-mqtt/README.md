@@ -1,11 +1,11 @@
-# matter-mqtt spike
+# matter-mqtt
 
 A Matter controller with its **own fabric**. Devices join it as an additional admin (they stay in
 Apple/Google Home); it subscribes to every commissioned node and publishes the values as readable,
 retained MQTT topics like `matter/ble-gateway/bad/temperature 19.4`. Built on
 [`matter-controller`](https://github.com/phunapps/matter-rust).
 
-Still a spike, running on the Pi (see Docker) to prove itself unattended.
+Runs on the Pi (see Docker) as the home's Matter-to-MQTT bridge and the gateways' OTA provider.
 
 ## Setup
 
@@ -78,7 +78,7 @@ On the Pi it runs from the home-automation compose file, built straight from thi
   matter-mqtt:
     image: matter-mqtt:latest
     build:
-      context: https://github.com/BerndDA/enocean-ble-matter-bridge.git#main:spike/matter-mqtt
+      context: https://github.com/BerndDA/enocean-ble-matter-bridge.git#main:matter-mqtt
     restart: unless-stopped
     network_mode: host
     user: "1000:1000"
@@ -171,14 +171,14 @@ What gets subscribed (one subscription per node):
 - `--all` subscribes to everything with one wildcard path and prints everything. That is also
   the fallback when a device rejects the multi-path subscription.
 
-Known limits of `matter-controller` 0.18.3 and how the spike works around them:
+Known limits of `matter-controller` 0.18.3 and how matter-mqtt works around them:
 
 - The priming report cannot be trusted to be complete. Its buffer is fixed at 256 reports (a drop is
   signalled as `reports dropped`), and a notification spanning more than 64 chunks loses its head
   **silently**. Thread devices send small chunks, so the EnOcean gateway's priming report lost
-  endpoints 0 to 4. The spike therefore reads every subscribed path separately after each
+  endpoints 0 to 4. matter-mqtt therefore reads every subscribed path separately after each
   (re)established subscription. Later changes are unaffected: they arrive as small reports.
-- The first subscribe always replays the device's event buffer. The spike stores the last event
+- The first subscribe always replays the device's event buffer. matter-mqtt stores the last event
   number per node in `state/events-<node>.txt` and skips everything up to it. On first contact it
   reads the event history once to set that starting point.
 

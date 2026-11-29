@@ -2,7 +2,7 @@
 name = "matter-mqtt"
 version = "0.1.0"
 edition = "2024"
-description = "Spike: own Matter fabric, every commissioned node published to MQTT"
+description = "Own Matter fabric, every commissioned node published to MQTT"
 publish = false
 
 [dependencies]

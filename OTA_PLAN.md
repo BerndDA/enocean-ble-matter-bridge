@@ -4,7 +4,7 @@ Status: plan, not implemented yet. Once it works, the description moves to the w
 
 ## Goal
 
-Update the gateway firmware over Thread with standard Matter OTA. The provider is matter-mqtt (`spike/matter-mqtt`) on the Pi. The image goes to the external QSPI flash first. After a reboot, the EnMT UF2 bootloader (`firmware/bootloader`) copies it into internal flash and starts it.
+Update the gateway firmware over Thread with standard Matter OTA. The provider is matter-mqtt (`matter-mqtt/`) on the Pi. The image goes to the external QSPI flash first. After a reboot, the EnMT UF2 bootloader (`firmware/bootloader`) copies it into internal flash and starts it.
 
 There is no MCUboot. The UF2 bootloader stays the only bootloader. The UF2 drive, `SETTINGS.UF2`, the factory data and the settings are unchanged.
 
@@ -198,7 +198,7 @@ Still to do: copy it next to the `.uf2` under a name with the version, from the 
 
 **Pitfall:** the gateway reuses *any* existing session to the provider's node ID. In the first attempt it still had a session from the stopped matter-mqtt process, which had been killed without a CloseSession. So the retry went there, and the requestor gave up after its single retry. Resetting the gateway fixed it. For Phase 5 this means the provider runs in the same process as the controller (matter-mqtt itself), so there are no stale sessions from a second process.
 
-## Phase 5: matter-mqtt (`spike/matter-mqtt`): implemented, tested on the DK (2026-11-26)
+## Phase 5: matter-mqtt (`matter-mqtt/`): implemented, tested on the DK (2026-11-26)
 
 - **`ota.rs`:** parses the `.ota` header and holds the status type.
 - **Hub:**
