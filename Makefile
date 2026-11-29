@@ -64,11 +64,15 @@ endif
 # Flash a build folder: west flash, or for promicro-uf2 the .uf2 copied to the bootloader drive
 # promicro-uf2: make-uf2.py also prints the board's setup code (the firmware derives it from the chip ID).
 # Without a UF2 drive, it first sends `gateway bootloader` on PORT.
+# UF2 boards: build and release also write <build folder>/<app>.uf2 (app + factory data), no drive needed.
+UF2_HEX = $(1)/$(APP)/zephyr/zephyr.hex $(1)/matter_factory_data/zephyr/factory_data.hex
 ifdef UF2
 flash_dir = $(NCS) python3 scripts/make-uf2.py -o $(1)/$(APP).uf2 --deploy --identity $(1) \
-	$(if $(PORT),--port $(PORT)) $(1)/$(APP)/zephyr/zephyr.hex $(1)/matter_factory_data/zephyr/factory_data.hex
+	$(if $(PORT),--port $(PORT)) $(UF2_HEX)
+uf2_dir = $(NCS) python3 scripts/make-uf2.py -o $(1)/$(APP).uf2 $(UF2_HEX)
 else
 flash_dir = $(NCS) west flash -d $(1) $(2)
+uf2_dir = true
 endif
 
 BUILD    := $(APP_DIR)/build$(SUFFIX)
@@ -91,8 +95,9 @@ NCS := source scripts/ncs-env.sh >/dev/null &&
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 
-build: ## Build the app (incremental)
+build: ## Build the app (incremental); UF2 boards also get build<suffix>/<app>.uf2
 	@$(NCS) west build -b $(TARGET) --sysbuild -d $(BUILD) $(APP_DIR) $(if $(BOARD_ARGS),-- $(BOARD_ARGS))
+	@$(call uf2_dir,$(BUILD))
 
 flash: build ## Build and flash; keeps commissioning and stored devices
 	@$(call flash_dir,$(BUILD))
@@ -106,8 +111,9 @@ else
 	@$(call flash_dir,$(BUILD),--erase)
 endif
 
-release: ## Build with prj_release.conf (no logging, watchdog, reset on fatal error) into build-release
+release: ## Build with prj_release.conf (no logging, watchdog, reset on fatal error) into build-release (+ .uf2)
 	@$(NCS) west build -b $(TARGET) --sysbuild -d $(RELEASE) $(APP_DIR) -- -DFILE_SUFFIX=release $(BOARD_ARGS)
+	@$(call uf2_dir,$(RELEASE))
 
 release-flash: release ## Build the release firmware and flash it; keeps commissioning and stored devices
 	@$(call flash_dir,$(RELEASE))
