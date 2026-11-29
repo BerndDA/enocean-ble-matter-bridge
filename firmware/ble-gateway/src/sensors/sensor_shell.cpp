@@ -270,9 +270,19 @@ int CmdTarget(const struct shell *sh, size_t, char **argv)
 		shell_error(sh, "Invalid address \"%s\"", argv[1]);
 		return -EINVAL;
 	}
-	/* Half degrees, rounded: "21.5" -> 43. */
-	const double celsius = strtod(argv[2], nullptr);
-	const long half = long(celsius * 2 + 0.5);
+	/* Half degrees, rounded: "21.5" -> 43. Parsed as integer tenths: strtod would link libc's float parser. */
+	char *end;
+	long tenths = strtol(argv[2], &end, 10) * 10;
+	if (*end == '.' || *end == ',') {
+		end++;
+		if (*end >= '0' && *end <= '9') {
+			tenths += *end++ - '0';
+		}
+		while (*end >= '0' && *end <= '9') {
+			end++;
+		}
+	}
+	const long half = (*end == '\0' && end != argv[2] && argv[2][0] != '-') ? (tenths * 2 + 5) / 10 : -1;
 
 	if (half < Gateway::Eq3Client::kMinTargetHalfDegrees || half > Gateway::Eq3Client::kMaxTargetHalfDegrees) {
 		shell_error(sh, "Target must be 4.5 .. 30");
