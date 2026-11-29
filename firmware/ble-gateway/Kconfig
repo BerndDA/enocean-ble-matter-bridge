@@ -23,49 +23,15 @@ config BRIDGED_DEVICE_BT
 config BT_CENTRAL
 	default y
 
-config BT_SCAN
-	default y
-
-config BT_SCAN_FILTER_ENABLE
-	default y
-
-# Configure how many Bluetooth LE service UUIDs the bridge can scan for.
-config BT_SCAN_UUID_CNT
-	default 2
-
-config BT_SCAN_ADDRESS_CNT
-	default 1
-
 config BT_GATT_CLIENT
 	default y
 
 config BT_GATT_DM
 	default y
 
-config BT_EXT_ADV
-	default y
-
-config BT_SMP
-	default y
-
-if BT_SMP
-
-config BT_SETTINGS
-	default y
-
-# Use two Bluetooth LE identities. The first one is used by the peripheral for Matter service
-# advertising purposes, and the other is used by the bridge central.
-config BT_ID_MAX
-	default 2
-
-config BT_EXT_ADV_LEGACY_SUPPORT
-	default y
-
-endif
-
-config BRIDGE_BLE_DEVICE_POLLING_INTERVAL
-	int "BLE humidity measurement readout polling interval in ms"
-	default 3000
+# Pairing (BT_SMP) and the second identity for the central came with Nordic's bridge sample
+# and its GATT sensors. The eQ-3 thermostats are used with the pairing PIN off, and BTHome
+# sensors only advertise. CHIP_BLE_EXT_ADVERTISING doesn't need BT_EXT_ADV.
 
 if BRIDGE_TEMPERATURE_SENSOR_BRIDGED_DEVICE
 
@@ -116,10 +82,6 @@ config GATEWAY_SENSOR_SCAN_RETRY_MS
 config GATEWAY_SENSOR_SEEN_MAX
 	int "Number of sensors kept in the 'heard' table"
 	default 16
-
-config GATEWAY_SENSOR_SCAN_PAUSE_CONNECT_MS
-	int "Background scan pause while a GATT connection is being created (ms)"
-	default 5000
 
 config GATEWAY_BTHOME_AUTO_ADD
 	bool "Add BTHome sensors to Matter automatically"

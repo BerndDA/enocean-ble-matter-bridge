@@ -18,12 +18,6 @@
 #include "web_status.h"
 #endif
 
-#ifdef CONFIG_BRIDGED_DEVICE_BT
-#include "ble_bridged_device_factory.h"
-#else
-#include "simulated_bridged_device_factory.h"
-#endif /* CONFIG_BRIDGED_DEVICE_BT */
-
 #ifdef CONFIG_GATEWAY_STATUS_LEDS
 #include "status_leds/status_leds.h"
 #endif
@@ -36,23 +30,12 @@
 #include "bridge_storage_manager.h"
 #include "clusters/identify.h"
 
-#ifdef CONFIG_BRIDGED_DEVICE_BT
-#include "ble_connectivity_manager.h"
-#endif
-
 #include <app-common/zap-generated/attributes/Accessors.h>
 #include <app-common/zap-generated/ids/Attributes.h>
 #include <app-common/zap-generated/ids/Clusters.h>
 #include <setup_payload/OnboardingCodesUtil.h>
 
-#ifdef CONFIG_BRIDGED_DEVICE_BT
-#include <bluetooth/services/lbs.h>
-#endif /* CONFIG_BRIDGED_DEVICE_BT */
 #include <zephyr/logging/log.h>
-
-#ifdef CONFIG_BRIDGE_SMART_PLUG_SUPPORT
-#define APPLICATION_BUTTON_MASK DK_BTN2_MSK
-#endif /* CONFIG_BRIDGE_SMART_PLUG_SUPPORT */
 
 LOG_MODULE_DECLARE(app, CONFIG_CHIP_APP_LOG_LEVEL);
 
@@ -65,56 +48,8 @@ namespace
 
 constexpr EndpointId kBridgeEndpointId = 1;
 
-#ifndef CONFIG_BRIDGE_SMART_PLUG_SUPPORT
 /* Trigger effect is enabled for the bridge device */
 Nrf::Matter::IdentifyCluster sIdentifyCluster(kBridgeEndpointId, true);
-#else
-Nrf::Matter::IdentifyCluster sIdentifyCluster(kBridgeEndpointId);
-#endif
-
-#ifdef CONFIG_BRIDGED_DEVICE_BT
-const bt_uuid *sUuidLbs = BT_UUID_LBS;
-const bt_uuid *sUuidEs = BT_UUID_ESS;
-const bt_uuid *sUuidServices[] = { sUuidLbs, sUuidEs };
-constexpr uint8_t kUuidServicesNumber = ARRAY_SIZE(sUuidServices);
-/**
- * @brief Blink rates for indication the BLE Connectivity Manager state.
- *
- */
-constexpr uint32_t kPairingBlinkRate{ 100 };
-constexpr uint32_t kScanningBlinkRate_ms{ 300 };
-constexpr uint32_t kLostBlinkRate_ms{ 1000 };
-#ifndef CONFIG_BRIDGE_SMART_PLUG_SUPPORT
-void BLEStateChangeCallback(Nrf::BLEConnectivityManager::State state)
-{
-	switch (state) {
-	case Nrf::BLEConnectivityManager::State::Connected:
-		Nrf::PostTask([] { Nrf::GetBoard().GetLED(Nrf::DeviceLeds::LED2).Set(true); });
-		break;
-	case Nrf::BLEConnectivityManager::State::Scanning:
-		Nrf::PostTask([] {
-			Nrf::GetBoard()
-				.GetLED(Nrf::DeviceLeds::LED2)
-				.Blink(kScanningBlinkRate_ms, kScanningBlinkRate_ms);
-		});
-		break;
-	case Nrf::BLEConnectivityManager::State::LostDevice:
-		Nrf::PostTask([] {
-			Nrf::GetBoard().GetLED(Nrf::DeviceLeds::LED2).Blink(kLostBlinkRate_ms, kLostBlinkRate_ms);
-		});
-		break;
-	case Nrf::BLEConnectivityManager::State::Pairing:
-		Nrf::PostTask([] {
-			Nrf::GetBoard().GetLED(Nrf::DeviceLeds::LED2).Blink(kPairingBlinkRate, kPairingBlinkRate);
-		});
-		break;
-	default:
-		Nrf::PostTask([] { Nrf::GetBoard().GetLED(Nrf::DeviceLeds::LED2).Set(false); });
-	}
-}
-#endif /* CONFIG_BRIDGE_SMART_PLUG_SUPPORT */
-
-#endif /* CONFIG_BRIDGED_DEVICE_BT */
 
 #ifndef CONFIG_CHIP_FACTORY_RESET_ERASE_SETTINGS
 void AppFactoryResetHandler(const ChipDeviceEvent *event, intptr_t /* unused */)
@@ -154,7 +89,8 @@ CHIP_ERROR AppTask::RestoreBridgedDevices()
 	for (size_t i = 0; i < indexesCount; i++) {
 		Nrf::BridgeStorageManager::BridgedDevice device;
 #ifdef CONFIG_BRIDGED_DEVICE_BT
-		/* GATT devices store only their address; BTHome sensors add a kind marker. */
+		/* Address and kind (BTHomeSensorManager); entries without the kind marker were GATT devices of
+		 * Nordic's bridge sample, which this gateway no longer supports. */
 		Gateway::StoredDeviceUserData userData{};
 		device.mUserData = reinterpret_cast<uint8_t *>(&userData);
 		device.mUserDataSize = sizeof(userData);
@@ -173,38 +109,12 @@ CHIP_ERROR AppTask::RestoreBridgedDevices()
 									 device.mUniqueID, device.mNodeLabel,
 									 indexes[i], device.mEndpointId);
 		} else {
-			BleBridgedDeviceFactory::CreateDevice(device.mDeviceType, userData.mAddr, device.mUniqueID,
-							      device.mNodeLabel, indexes[i], device.mEndpointId);
+			LOG_WRN("Skipping stored device on endpoint %d: not a BTHome device", device.mEndpointId);
 		}
-#else
-		SimulatedBridgedDeviceFactory::CreateDevice(device.mDeviceType, device.mUniqueID, device.mNodeLabel,
-							    chip::Optional<uint8_t>(indexes[i]),
-							    chip::Optional<uint16_t>(device.mEndpointId));
 #endif
 	}
 	return CHIP_NO_ERROR;
 }
-#ifdef CONFIG_BRIDGE_SMART_PLUG_SUPPORT
-void AppTask::SmartplugOnOffEventHandler()
-{
-	SystemLayer().ScheduleLambda([] {
-		bool newState = !Nrf::GetBoard().GetLED(Nrf::DeviceLeds::LED2).GetState();
-		Protocols::InteractionModel::Status status =
-			Clusters::OnOff::Attributes::OnOff::Set(kSmartplugEndpointId, newState);
-		if (status != Protocols::InteractionModel::Status::Success) {
-			LOG_ERR("Updating on/off cluster failed: %x", to_underlying(status));
-		}
-	});
-}
-
-void AppTask::ButtonEventHandler(Nrf::ButtonState state, Nrf::ButtonMask hasChanged)
-{
-	if ((APPLICATION_BUTTON_MASK & hasChanged) & state) {
-		Nrf::PostTask([] { SmartplugOnOffEventHandler(); });
-	}
-}
-#endif /* CONFIG_BRIDGE_SMART_PLUG_SUPPORT */
-
 CHIP_ERROR AppTask::Init()
 {
 	/* Initialize Matter stack */
@@ -213,20 +123,6 @@ CHIP_ERROR AppTask::Init()
 		.mFactoryDataProvider = &sChipIdFactoryDataProvider,
 #endif
 		.mPostServerInitClbk = [] {
-#ifdef CONFIG_BRIDGED_DEVICE_BT
-#ifndef CONFIG_BRIDGE_SMART_PLUG_SUPPORT
-		Nrf::BLEConnectivityManager::Instance().RegisterStateCallback(BLEStateChangeCallback);
-#endif /* CONFIG_BRIDGE_SMART_PLUG_SUPPORT */
-		/* Initialize BLE Connectivity Manager before the Bridge Manager, as it must be ready to recover
-		 * devices loaded from persistent storage during the bridge init. */
-		CHIP_ERROR bleInitError =
-			Nrf::BLEConnectivityManager::Instance().Init(sUuidServices, kUuidServicesNumber);
-		if (bleInitError != CHIP_NO_ERROR) {
-			LOG_ERR("BLEConnectivityManager initialization failed");
-			return bleInitError;
-		}
-#endif
-
 		/* Background passive scan for advertisement-only sensors (BTHome). */
 		if (sensor_scanner_init() != 0) {
 			LOG_ERR("Sensor scanner initialization failed");
@@ -253,18 +149,10 @@ CHIP_ERROR AppTask::Init()
 #endif
 		return CHIP_NO_ERROR;
 	} }));
-#ifdef CONFIG_BRIDGE_SMART_PLUG_SUPPORT
-	/* onoff plug part add buttonEventHandler*/
-	if (!Nrf::GetBoard().Init(ButtonEventHandler)) {
-		LOG_ERR("User interface initialization failed.");
-		return CHIP_ERROR_INCORRECT_STATE;
-	}
-#else
 	if (!Nrf::GetBoard().Init()) {
 		LOG_ERR("User interface initialization failed.");
 		return CHIP_ERROR_INCORRECT_STATE;
 	}
-#endif
 #ifdef CONFIG_GATEWAY_STATUS_LEDS
 	/* No TCM here: PWR just stays on. */
 	Gateway::StatusLeds::Init();

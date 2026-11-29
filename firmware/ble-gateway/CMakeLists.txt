@@ -15,7 +15,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../common/common.cmake)
 target_include_directories(app PRIVATE
   src
   src/ble
-  src/ble/data_providers
   src/sensors
   src/thermostat
 )
@@ -24,14 +23,11 @@ target_sources(app PRIVATE
   src/app_task.cpp
   src/main.cpp
   src/bridge_shell.cpp
-  src/zcl_callbacks.cpp
-  src/ble/ble_connectivity_manager.cpp
   src/ble/ble_bridged_device_factory.cpp
   ${GATEWAY_BRIDGED_DEVICE_TYPES}/temperature_sensor.cpp
   ${GATEWAY_BRIDGED_DEVICE_TYPES}/humidity_sensor.cpp
   ${GATEWAY_BRIDGED_DEVICE_TYPES}/thermostat.cpp
   src/thermostat/eq3_client.cpp
-  src/ble/data_providers/ble_environmental_data_provider.cpp
   src/sensors/bthome.c
   src/sensors/sensor_scanner.c
   src/sensors/sensor_shell.cpp
