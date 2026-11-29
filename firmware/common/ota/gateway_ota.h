@@ -1,5 +1,5 @@
 /*
- * Matter OTA without MCUboot (OTA_PLAN.md): the OTA requestor downloads the image over BDX into
+ * Matter OTA without MCUboot (wiki page Matter-OTA): the OTA requestor downloads the image over BDX into
  * the external QSPI flash, writes the header that commits it, and reboots; the EnMT UF2 bootloader
  * (firmware/bootloader, enmt_qspi_ota.c) copies it into place.
  *

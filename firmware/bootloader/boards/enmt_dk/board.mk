@@ -28,6 +28,6 @@ CFLAGS += -DBOARD_RESTART_FILE
 CFLAGS += -DBOARD_FINISH_ON_IDLE
 
 # Matter OTA: an image staged in the external QSPI flash is copied into place at boot
-# (enmt_qspi_ota.c, enmt_ota.c; pins in board.h; OTA_PLAN.md)
+# (enmt_qspi_ota.c, enmt_ota.c; pins in board.h; wiki page Matter-OTA)
 CFLAGS += -DBOARD_QSPI_OTA
 C_SRC += src/boards/enmt_ota.c src/boards/enmt_qspi_ota.c

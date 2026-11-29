@@ -27,4 +27,4 @@ CFLAGS += -DBOARD_RESTART_FILE
 # without an I/O error on the host
 CFLAGS += -DBOARD_FINISH_ON_IDLE
 
-# No Matter OTA: the module has no external flash for the staged image (OTA_PLAN.md)
+# No Matter OTA: the module has no external flash for the staged image (wiki page Matter-OTA)

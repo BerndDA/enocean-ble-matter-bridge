@@ -461,7 +461,7 @@ impl Hub {
 }
 
 impl Hub {
-    // ---- OTA updates (OTA_PLAN.md phase 5) ---------------------------------
+    // ---- OTA updates (wiki page Matter-OTA) --------------------------------
 
     /// The device name used in topics.
     pub fn device_name(&self, node_id: u64) -> Option<String> {

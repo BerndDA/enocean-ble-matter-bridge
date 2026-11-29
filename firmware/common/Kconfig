@@ -135,7 +135,7 @@ config GATEWAY_OTA
 	  CHIP_OTA_REQUESTOR's MCUboot/DFU-target backend. On by default when the
 	  devicetree has the partitions (common/boards/enmt_dk.overlay,
 	  enmt_carrier.overlay). The build also writes zephyr/matter.ota. See
-	  common/ota/gateway_ota.h and OTA_PLAN.md.
+	  common/ota/gateway_ota.h and the wiki page Matter-OTA.
 
 endmenu
 

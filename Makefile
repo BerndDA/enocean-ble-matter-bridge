@@ -118,7 +118,7 @@ release: ## Build with prj_release.conf (no logging, watchdog, reset on fatal er
 release-flash: release ## Build the release firmware and flash it; keeps commissioning and stored devices
 	@$(call flash_dir,$(RELEASE))
 
-# Matter OTA image (OTA_PLAN.md): only boards with the QSPI slot. Always a pristine build, as an
+# Matter OTA image (wiki page Matter-OTA): only boards with the QSPI slot. Always a pristine build, as an
 # incremental one can keep the previous version in the Matter library.
 OTA_VER = $(shell awk -F' *= *' '/^VERSION_MAJOR/{a=$$2} /^VERSION_MINOR/{b=$$2} /^PATCHLEVEL/{c=$$2} \
 	/^VERSION_TWEAK/{d=$$2} END{printf "%s.%s.%s%s", a, b, c, (d+0 ? "+" d : "")}' $(APP_DIR)/VERSION)
@@ -127,7 +127,7 @@ define ota_build
 	@case "$(BOARD)" in enmt|enmt-dk) ;; *) echo "BOARD=$(BOARD) has no OTA slot: use enmt or enmt-dk"; exit 1;; esac
 	@$(NCS) west build -p always -b $(TARGET) --sysbuild -d $(1) $(APP_DIR) -- $(2) $(BOARD_ARGS)
 	@grep -q '^CONFIG_GATEWAY_OTA=y' $(1)/$(APP)/zephyr/.config || \
-		{ echo "$(APP) is built without OTA (CONFIG_GATEWAY_OTA): no .ota image. Set APP=enocean-gateway or nuki-gateway"; exit 1; }
+		{ echo "$(APP) is built without OTA (CONFIG_GATEWAY_OTA): no .ota image"; exit 1; }
 	@cp $(1)/$(APP)/zephyr/matter.ota $(1)/$(APP)-$(OTA_VER)-$(BOARD)$(3).ota
 	@echo "OTA image: $(1)/$(APP)-$(OTA_VER)-$(BOARD)$(3).ota"
 endef

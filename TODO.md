@@ -73,7 +73,8 @@ nRF52840 + TCM 515 + USB-C, pin-compatible with the Pro Micro build. Design, scr
 
 - [ ] eQ-3: connect right after the scanner hears the thermostat, if commands start failing. Now about half of the first attempts miss the advertisement or drop at once (HCI 0x3E); the retry has always worked, 7–14 s per command.
 - [ ] Own Matter credentials and DAC instead of the test ones; own MCUboot signing key instead of the SDK's debug key.
-- [ ] OTA updates over Matter.
+- [ ] Matter OTA follow-ups ([Matter OTA](https://github.com/BerndDA/enocean-ble-matter-bridge/wiki/Matter-OTA)): test on the carrier v0.4 once it exists; show the OTA state on the status page and in the netlog; an Ed25519 signature checked by the bootloader; rollback (previous image in the free QSPI space, boot counter until the app confirms).
+- [ ] After an OTA test on the DK, the bootloader's UF2 drive enumerated but macOS didn't mount it (after `gateway bootloader`, and after GPREGRET 0x57). Not understood yet.
 - [ ] Encrypted BTHome (bindkey per sensor).
 - [ ] Decide on the nRF5340 only if a later measurement runs out of headroom.
 

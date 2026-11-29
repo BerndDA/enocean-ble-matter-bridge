@@ -1,6 +1,6 @@
 /*
  * Matter OTA into the external QSPI flash for the EnMT UF2 bootloader, see gateway_ota.h and
- * OTA_PLAN.md. The requestor side (DefaultOTARequestor, BDXDownloader) is Matter's own, set up as
+ * the wiki page Matter-OTA. The requestor side (DefaultOTARequestor, BDXDownloader) is Matter's own, set up as
  * in NCS's samples/matter/common/src/dfu/ota/ota_util.cpp; the image processor replaces NCS's
  * MCUboot/DFU-target one (platform/nrfconnect/OTAImageProcessorImpl.cpp).
  *

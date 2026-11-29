@@ -1,5 +1,5 @@
 /*
- * OTA image staged in external flash (Matter OTA, OTA_PLAN.md): the app writes the new image to
+ * OTA image staged in external flash (Matter OTA, wiki page Matter-OTA): the app writes the new image to
  * the external flash's slot and then the header; the bootloader copies the slot into internal
  * flash on the next boot and erases the header once the copy is verified.
  *

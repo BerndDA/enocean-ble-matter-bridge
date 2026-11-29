@@ -1,4 +1,4 @@
-//! Matter OTA updates served to our own nodes (OTA_PLAN.md, phase 5): the
+//! Matter OTA updates served to our own nodes (wiki page Matter-OTA): the
 //! `.ota` file format and the status published per device under
 //! `<prefix>/<device>/ota`. The update itself runs in [`crate::hub::Hub`].
 
