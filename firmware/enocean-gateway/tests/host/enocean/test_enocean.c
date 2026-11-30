@@ -126,6 +126,40 @@ static void test_decode_response(void)
 	CHECK_EQ(dec.stats.packets, 1);
 }
 
+static void test_write_base_id(void)
+{
+	uint8_t out[16];
+	struct esp3_decoder dec;
+	size_t n;
+
+	CHECK(esp3_base_id_valid(0xFFA01D80));
+	CHECK(esp3_base_id_valid(0xFF800000));
+	CHECK(esp3_base_id_valid(0xFFFFFF80));
+	CHECK(!esp3_base_id_valid(0xFFA01D81)); /* not a multiple of 0x80 */
+	CHECK(!esp3_base_id_valid(0xFFA01D40));
+	CHECK(!esp3_base_id_valid(0xFF7FFF80)); /* below the range */
+	CHECK(!esp3_base_id_valid(0x0188EA75)); /* a chip ID */
+
+	n = esp3_encode_write_base_id(0xFFA01D80, out, sizeof(out));
+	CHECK_EQ(n, 12);
+	esp3_decoder_init(&dec);
+	CHECK_EQ(feed(&dec, out, n), 1);
+	CHECK_EQ(dec.pkt.type, ESP3_COMMON_COMMAND);
+	CHECK_EQ(dec.pkt.data_len, 5);
+	CHECK_EQ(dec.pkt.opt_len, 0);
+	CHECK_EQ(esp3_data(&dec.pkt)[0], ESP3_CO_WR_IDBASE);
+	CHECK_EQ(esp3_data(&dec.pkt)[1], 0xFF);
+	CHECK_EQ(esp3_data(&dec.pkt)[2], 0xA0);
+	CHECK_EQ(esp3_data(&dec.pkt)[3], 0x1D);
+	CHECK_EQ(esp3_data(&dec.pkt)[4], 0x80);
+
+	CHECK_EQ(esp3_encode_write_base_id(0xFFA01D81, out, sizeof(out)), 0);
+	CHECK_EQ(esp3_encode_write_base_id(0xFFA01D80, out, 11), 0);
+
+	CHECK(strcmp(esp3_ret_name(ESP3_RET_BASEID_MAX_REACHED), "BASEID_MAX_REACHED") == 0);
+	CHECK(strcmp(esp3_ret_name(0x42), "unknown") == 0);
+}
+
 static void test_noise_and_back_to_back(void)
 {
 	const uint8_t payload[] = {0x30};
@@ -499,6 +533,7 @@ int main(void)
 	RUN(test_crc8);
 	RUN(test_encode_version_request);
 	RUN(test_decode_response);
+	RUN(test_write_base_id);
 	RUN(test_noise_and_back_to_back);
 	RUN(test_resync_inside_header);
 	RUN(test_bad_data_crc);

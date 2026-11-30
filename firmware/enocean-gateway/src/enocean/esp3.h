@@ -38,7 +38,9 @@ extern "C" {
 #define ESP3_RADIO_ERP2 0x0A
 
 /* Common commands (first data byte of an ESP3_COMMON_COMMAND packet) */
+#define ESP3_CO_WR_RESET 0x02
 #define ESP3_CO_RD_VERSION 0x03
+#define ESP3_CO_WR_IDBASE 0x07
 #define ESP3_CO_RD_IDBASE 0x08
 
 /* Return codes (first data byte of an ESP3_RESPONSE packet) */
@@ -47,6 +49,10 @@ extern "C" {
 #define ESP3_RET_NOT_SUPPORTED 0x02
 #define ESP3_RET_WRONG_PARAM 0x03
 #define ESP3_RET_OPERATION_DENIED 0x04
+/* Answers to CO_WR_IDBASE */
+#define ESP3_RET_FLASH_HW_ERROR 0x82
+#define ESP3_RET_BASEID_OUT_OF_RANGE 0x90
+#define ESP3_RET_BASEID_MAX_REACHED 0x91
 
 struct esp3_packet {
 	uint8_t type;
@@ -100,6 +106,21 @@ bool esp3_decoder_feed(struct esp3_decoder *dec, uint8_t byte);
  */
 size_t esp3_encode(uint8_t type, const uint8_t *data, uint16_t data_len, const uint8_t *opt,
 		   uint8_t opt_len, uint8_t *out, size_t out_size);
+
+/*
+ * Base IDs are FF800000..FFFFFF80, multiples of 0x80: each covers 128 sender IDs.
+ */
+bool esp3_base_id_valid(uint32_t id);
+
+/*
+ * Build a CO_WR_IDBASE frame. Returns its length, or 0 if id is not a valid base ID or out_size
+ * is too small. The module allows only a few base ID changes over its lifetime (10 on TCM 310
+ * and 515).
+ */
+size_t esp3_encode_write_base_id(uint32_t id, uint8_t *out, size_t out_size);
+
+/* Name of a response return code, e.g. "BASEID_MAX_REACHED"; "unknown" for others. */
+const char *esp3_ret_name(uint8_t code);
 
 #ifdef __cplusplus
 }

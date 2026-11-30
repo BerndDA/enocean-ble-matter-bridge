@@ -26,6 +26,15 @@ int tcm_init(tcm_radio_cb cb);
 /* Sends one ESP3 frame. Safe from any thread; returns -ENODEV if the UART is not ready. */
 int tcm_send(const uint8_t *frame, size_t len);
 
+/*
+ * Writes a new base ID (FF800000..FFFFFF80, a multiple of 0x80) and waits for the module's answer.
+ * Returns ESP3_RET_OK (0) or the module's return code (e.g. ESP3_RET_BASEID_MAX_REACHED), or
+ * -EINVAL, -ENODEV, -ETIMEDOUT. On success the module is reset and the base ID read again;
+ * tcm_base_id() is 0 until it has answered. Each write uses up one of the module's few base ID
+ * changes. Blocks for up to about 2 s; not from the receive thread.
+ */
+int tcm_write_base_id(uint32_t id);
+
 /* Base ID of the module (FF800000 .. FFFFFF80), 0 until the module has answered. */
 uint32_t tcm_base_id(void);
 

@@ -31,6 +31,12 @@ static volatile uint8_t pending_cmd;
 static K_MUTEX_DEFINE(info_lock);
 static struct tcm_info info = {.base_id_changes_left = 0xFF};
 
+/* Answer to CO_WR_IDBASE, for tcm_write_base_id() waiting in the caller's thread. */
+static K_SEM_DEFINE(write_sem, 0, 1);
+static volatile uint8_t write_ret;
+
+static void restart_after_base_id_write(void);
+
 /* --- Receive --- */
 
 static void uart_isr(const struct device *dev, void *user_data)
@@ -61,6 +67,16 @@ static void handle_response(const struct esp3_packet *pkt)
 
 	pending_cmd = 0;
 	if (pkt->data_len < 1) {
+		return;
+	}
+
+	/* The base ID write is answered with the return code only. */
+	if (cmd == ESP3_CO_WR_IDBASE && pkt->data_len == 1) {
+		write_ret = d[0];
+		k_sem_give(&write_sem);
+		if (d[0] == ESP3_RET_OK) {
+			restart_after_base_id_write();
+		}
 		return;
 	}
 
@@ -166,6 +182,15 @@ static struct k_thread rx_thread_data;
 
 /* --- Transmit --- */
 
+/* Caller holds tx_lock. */
+static void write_frame(const uint8_t *frame, size_t len, uint8_t pending)
+{
+	pending_cmd = pending;
+	for (size_t i = 0; i < len; i++) {
+		uart_poll_out(uart, frame[i]);
+	}
+}
+
 static int send_frame(const uint8_t *frame, size_t len, uint8_t pending)
 {
 	if (!device_is_ready(uart)) {
@@ -173,10 +198,7 @@ static int send_frame(const uint8_t *frame, size_t len, uint8_t pending)
 	}
 
 	k_mutex_lock(&tx_lock, K_FOREVER);
-	pending_cmd = pending;
-	for (size_t i = 0; i < len; i++) {
-		uart_poll_out(uart, frame[i]);
-	}
+	write_frame(frame, len, pending);
 	k_mutex_unlock(&tx_lock);
 	return 0;
 }
@@ -208,11 +230,21 @@ static void send_common_command(uint8_t cmd)
 static void startup_work_handler(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(startup_work, startup_work_handler);
 static uint8_t startup_step;
+static volatile bool reset_pending;
 
 static void startup_work_handler(struct k_work *work)
 {
 	ARG_UNUSED(work);
 
+	if (reset_pending) {
+		/* After a base ID write: restart the module so it surely sends with the new base ID,
+		 * then read it back as at power-up. */
+		reset_pending = false;
+		send_common_command(ESP3_CO_WR_RESET);
+		startup_step = 1;
+		k_work_reschedule(&startup_work, K_MSEC(500));
+		return;
+	}
 	if (startup_step == 0) {
 		send_common_command(ESP3_CO_RD_VERSION);
 		startup_step = 1;
@@ -246,6 +278,18 @@ static void startup_work_handler(struct k_work *work)
 	}
 }
 
+/* In the receive thread, after the module accepted a new base ID. */
+static void restart_after_base_id_write(void)
+{
+	/* Called with info_lock not held. Nothing is sent until the new base ID is read back. */
+	k_mutex_lock(&info_lock, K_FOREVER);
+	info.base_id = 0;
+	info.base_id_changes_left = 0xFF;
+	k_mutex_unlock(&info_lock);
+	reset_pending = true;
+	k_work_reschedule(&startup_work, K_MSEC(100));
+}
+
 /* --- Public --- */
 
 int tcm_init(tcm_radio_cb cb)
@@ -267,6 +311,38 @@ int tcm_init(tcm_radio_cb cb)
 
 	k_work_reschedule(&startup_work, K_MSEC(200));
 	return 0;
+}
+
+int tcm_write_base_id(uint32_t id)
+{
+	uint8_t frame[16];
+	size_t n = esp3_encode_write_base_id(id, frame, sizeof(frame));
+
+	if (n == 0) {
+		return -EINVAL;
+	}
+	if (!device_is_ready(uart)) {
+		return -ENODEV;
+	}
+
+	/*
+	 * Answers are matched to the last command sent. Hold the transmit lock for the whole
+	 * exchange, and let the answers to earlier telegrams arrive first, so that no other answer is
+	 * taken for the write's.
+	 */
+	k_mutex_lock(&tx_lock, K_FOREVER);
+	k_sleep(K_MSEC(100));
+	k_sem_reset(&write_sem);
+	write_frame(frame, n, ESP3_CO_WR_IDBASE);
+	int err = k_sem_take(&write_sem, K_SECONDS(2));
+
+	k_mutex_unlock(&tx_lock);
+	if (err) {
+		pending_cmd = 0;
+		return -ETIMEDOUT;
+	}
+	LOG_INF("TCM: base ID write %08X: %s", id, esp3_ret_name(write_ret));
+	return write_ret;
 }
 
 uint32_t tcm_base_id(void)

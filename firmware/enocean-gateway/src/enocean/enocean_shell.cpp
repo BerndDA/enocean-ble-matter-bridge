@@ -320,6 +320,60 @@ int CmdPress(const struct shell *sh, size_t, char **argv)
 	return 0;
 }
 
+int CmdBaseId(const struct shell *sh, size_t argc, char **argv)
+{
+	tcm_info info;
+
+	tcm_get_info(&info);
+	if (argc == 1) {
+		if (!info.base_id) {
+			shell_print(sh, "Base ID not known yet (no answer from the TCM)");
+		} else {
+			shell_print(sh, "%08X, %u changes left", info.base_id, info.base_id_changes_left);
+		}
+		return 0;
+	}
+
+	uint32_t id;
+
+	if (!ParseId(sh, argv[1], id)) {
+		return -EINVAL;
+	}
+	if (!esp3_base_id_valid(id)) {
+		shell_error(sh, "A base ID is FF800000..FFFFFF80 and a multiple of 80 (ends in 00 or 80)");
+		return -EINVAL;
+	}
+	if (!info.base_id) {
+		shell_error(sh, "The TCM hasn't answered yet; try again in a few seconds");
+		return -EAGAIN;
+	}
+	if (id == info.base_id) {
+		shell_print(sh, "The base ID already is %08X; nothing written", id);
+		return 0;
+	}
+	if (argc < 3 || strcmp(argv[2], "confirm") != 0) {
+		shell_print(sh, "This changes the base ID from %08X to %08X. Actuators taught in to the old one stop", info.base_id,
+			    id);
+		shell_print(sh, "answering this gateway, and the module allows only a few changes (%u left).",
+			    info.base_id_changes_left);
+		shell_print(sh, "To go ahead: enocean baseid %08X confirm", id);
+		return 0;
+	}
+
+	int ret = tcm_write_base_id(id);
+
+	if (ret < 0) {
+		shell_error(sh, "Write failed: %s", ret == -ETIMEDOUT ? "no answer from the TCM" : "TCM not ready");
+		return ret;
+	}
+	if (ret != ESP3_RET_OK) {
+		shell_error(sh, "The TCM refused: %s (%02X)", esp3_ret_name(uint8_t(ret)), ret);
+		return -EIO;
+	}
+	shell_print(sh, "Base ID %08X written; the TCM restarts. Check with `enocean info` in a few seconds.", id);
+	return 0;
+}
+
 } /* namespace */
 
 SHELL_STATIC_SUBCMD_SET_CREATE(
@@ -337,6 +391,10 @@ SHELL_STATIC_SUBCMD_SET_CREATE(
 	SHELL_CMD_ARG(switch, NULL,
 		      "<id> on|off [1|2]: switch an actuator, or one of its lamps (Matter follows its confirmation)",
 		      CmdSwitch, 3, 1),
+	SHELL_CMD_ARG(baseid, NULL,
+		      "[<base ID> [confirm]]: show the TCM's base ID, or set it (FF800000..FFFFFF80, multiple of 80), e.g. "
+		      "to take over the actuators of a replaced TCM",
+		      CmdBaseId, 1, 2),
 	SHELL_CMD_ARG(press, NULL,
 		      "<offset>: send a rocker press from base ID + offset (teach-in, stepping a series switch)",
 		      CmdPress, 2, 0),

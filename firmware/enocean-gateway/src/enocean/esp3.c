@@ -149,3 +149,43 @@ size_t esp3_encode(uint8_t type, const uint8_t *data, uint16_t data_len, const u
 	out[6 + data_len + opt_len] = esp3_crc8(&out[6], (size_t)data_len + opt_len);
 	return total;
 }
+
+bool esp3_base_id_valid(uint32_t id)
+{
+	return id >= 0xFF800000u && id <= 0xFFFFFF80u && (id & 0x7Fu) == 0;
+}
+
+size_t esp3_encode_write_base_id(uint32_t id, uint8_t *out, size_t out_size)
+{
+	const uint8_t data[] = {ESP3_CO_WR_IDBASE, (uint8_t)(id >> 24), (uint8_t)(id >> 16),
+				(uint8_t)(id >> 8), (uint8_t)id};
+
+	if (!esp3_base_id_valid(id)) {
+		return 0;
+	}
+	return esp3_encode(ESP3_COMMON_COMMAND, data, sizeof(data), NULL, 0, out, out_size);
+}
+
+const char *esp3_ret_name(uint8_t code)
+{
+	switch (code) {
+	case ESP3_RET_OK:
+		return "OK";
+	case ESP3_RET_ERROR:
+		return "ERROR";
+	case ESP3_RET_NOT_SUPPORTED:
+		return "NOT_SUPPORTED";
+	case ESP3_RET_WRONG_PARAM:
+		return "WRONG_PARAM";
+	case ESP3_RET_OPERATION_DENIED:
+		return "OPERATION_DENIED";
+	case ESP3_RET_FLASH_HW_ERROR:
+		return "FLASH_HW_ERROR";
+	case ESP3_RET_BASEID_OUT_OF_RANGE:
+		return "BASEID_OUT_OF_RANGE";
+	case ESP3_RET_BASEID_MAX_REACHED:
+		return "BASEID_MAX_REACHED";
+	default:
+		return "unknown";
+	}
+}
