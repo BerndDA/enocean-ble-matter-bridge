@@ -11,7 +11,9 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
-      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-90d}
+      # Whichever comes first; at the size limit the oldest data goes (about 1 GB per year, see README)
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-10y}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-5GB}
       - --web.listen-address=:${PROMETHEUS_PORT:-9090}
       - --web.enable-lifecycle # POST /-/reload after editing prometheus.yml
     volumes:

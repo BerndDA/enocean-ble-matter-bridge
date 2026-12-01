@@ -166,6 +166,30 @@ def stat(title, targets, pos, unit=None, text_mode="auto", color_mode="value", g
     return panel("stat", title, targets, pos, unit=unit, options=options, **kw)
 
 
+def gauge(title, targets, pos, unit=None, min=0, max=100, steps=None, **kw):
+    """A dial per series, for a single value on a fixed scale. @p steps: [(from, color), ...], lowest first."""
+    options = {
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
+        "orientation": "auto",
+        "showThresholdLabels": False,
+        "showThresholdMarkers": True,
+        "minVizWidth": 75,
+        "minVizHeight": 75,
+    }
+    thresholds = None
+    if steps:
+        thresholds = {"mode": "absolute",
+                      "steps": [{"color": color, "value": None if i == 0 else value}
+                                for i, (value, color) in enumerate(steps)]}
+    p = panel("gauge", title, targets, pos, unit=unit, min=min, max=max, options=options, thresholds=thresholds, **kw)
+    p["fieldConfig"]["defaults"]["color"] = {"mode": "thresholds"}
+    return p
+
+
+BATTERY_STEPS = [(0, "red"), (20, "orange"), (40, "green")]
+RSSI_STEPS = [(-100, "red"), (-85, "orange"), (-75, "green")]
+
+
 def timeline(title, targets, pos, mappings, **kw):
     options = {
         "mergeValues": True,
@@ -428,11 +452,11 @@ def ble():
                   mappings=mapping({0: ("stopped", "red"), 1: ("running", "green")}), color_mode="background"))
     p.append(stat("Scan mode", [q(f"ble_scan_active{{{I}}}", "{{instance}}")], L.place(4, 4),
                   mappings=mapping({0: ("passive", "text"), 1: ("active", "blue")})))
-    p.append(stat("Lowest battery", [q(f"min(ble_device_battery_percent{{{I}}})")], L.place(4, 4), unit="percent",
-                  thresholds={"mode": "absolute", "steps": [{"color": "red", "value": None}, {"color": "orange", "value": 15},
-                                                            {"color": "green", "value": 30}]},
-                  color_mode="background"))
+    p.append(gauge("Lowest battery", [q(f"min(ble_device_battery_percent{{{I}}})")], L.place(4, 4), unit="percent",
+                   steps=BATTERY_STEPS))
     L.newline()
+    p.append(gauge("Battery per device", [q(f"ble_device_battery_percent{{{I}}}", "{{name}}")], L.place(24, 6),
+                   unit="percent", steps=BATTERY_STEPS))
     p.append(
         table(
             "Devices heard",
@@ -515,14 +539,13 @@ def nuki():
                   color_mode="background"))
     p.append(stat("Door", [q(f"nuki_door_state{{{I}}}", "{{instance}}")], L.place(4, 5), mappings=NUKI_DOOR,
                   color_mode="background"))
-    p.append(stat("Battery", [q(f"nuki_battery_percent{{{I}}}", "{{instance}}")], L.place(3, 5), unit="percent",
-                  thresholds={"mode": "absolute", "steps": [{"color": "red", "value": None}, {"color": "orange", "value": 20},
-                                                            {"color": "green", "value": 40}]},
-                  color_mode="background", graph=True))
+    p.append(gauge("Battery", [q(f"nuki_battery_percent{{{I}}}", "{{instance}}")], L.place(3, 5), unit="percent",
+                   steps=BATTERY_STEPS))
     p.append(stat("Battery critical", [q(f"nuki_battery_critical{{{I}}}", "{{instance}}")], L.place(3, 5),
                   mappings=mapping({0: ("no", "green"), 1: ("yes", "red")}), color_mode="background"))
     p.append(stat("Charging", [q(f"nuki_battery_charging{{{I}}}", "{{instance}}")], L.place(2, 5), mappings=YES_NO))
-    p.append(stat("RSSI", [q(f"nuki_rssi_dbm{{{I}}}", "{{instance}}")], L.place(3, 5), unit=DBM, graph=True))
+    p.append(gauge("RSSI", [q(f"nuki_rssi_dbm{{{I}}}", "{{instance}}")], L.place(3, 5), unit=DBM, min=-100, max=-30,
+                   steps=RSSI_STEPS))
     p.append(stat("Nuki", [q(f"nuki_info{{{I}}}", "{{name}} {{firmware}} (hw {{hardware}})")], L.place(5, 5),
                   text_mode="name"))
     L.newline()

@@ -293,7 +293,7 @@
       }
     },
     {
-      "type": "stat",
+      "type": "gauge",
       "title": "Battery",
       "datasource": {
         "type": "prometheus",
@@ -320,6 +320,8 @@
         "defaults": {
           "custom": {},
           "unit": "percent",
+          "min": 0,
+          "max": 100,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -336,6 +338,9 @@
                 "value": 40
               }
             ]
+          },
+          "color": {
+            "mode": "thresholds"
           }
         },
         "overrides": []
@@ -348,11 +353,11 @@
           "fields": "",
           "values": false
         },
-        "textMode": "auto",
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "orientation": "auto"
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "minVizWidth": 75,
+        "minVizHeight": 75
       }
     },
     {
@@ -504,7 +509,7 @@
       }
     },
     {
-      "type": "stat",
+      "type": "gauge",
       "title": "RSSI",
       "datasource": {
         "type": "prometheus",
@@ -531,14 +536,27 @@
         "defaults": {
           "custom": {},
           "unit": "dBm",
+          "min": -100,
+          "max": -30,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "text",
+                "color": "red",
                 "value": null
+              },
+              {
+                "color": "orange",
+                "value": -85
+              },
+              {
+                "color": "green",
+                "value": -75
               }
             ]
+          },
+          "color": {
+            "mode": "thresholds"
           }
         },
         "overrides": []
@@ -551,11 +569,11 @@
           "fields": "",
           "values": false
         },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "orientation": "auto"
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "minVizWidth": 75,
+        "minVizHeight": 75
       }
     },
     {

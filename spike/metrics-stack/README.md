@@ -10,7 +10,15 @@ docker compose up -d
 
 - Prometheus: http://localhost:9090 (Status → Targets shows each gateway's scrape)
 - Grafana: http://localhost:3000, no login (everyone is admin; it's a spike on the local network)
-- Ports, retention (in a `.env` next to this file, which git ignores): `PROMETHEUS_PORT` (9090), `GRAFANA_PORT` (3000), `PROMETHEUS_RETENTION` (90d)
+- Ports, retention (in a `.env` next to this file, which git ignores): `PROMETHEUS_PORT` (9090), `GRAFANA_PORT` (3000),
+  `PROMETHEUS_RETENTION` (10y) and `PROMETHEUS_RETENTION_SIZE` (5GB); whichever is reached first deletes the
+  oldest data
+
+## Storage
+
+About 400–500 series once all gateways have metrics (the per-device ones make up most of it). At 30 s that
+is ~1.4 million samples a day; Prometheus needs ~1–2 bytes per sample, so ~2–3 MB a day or ~1 GB a year. 5 GB
+lasts about five years.
 
 ## Targets
 

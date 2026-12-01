@@ -377,7 +377,7 @@
       }
     },
     {
-      "type": "stat",
+      "type": "gauge",
       "title": "Lowest battery",
       "datasource": {
         "type": "prometheus",
@@ -404,6 +404,8 @@
         "defaults": {
           "custom": {},
           "unit": "percent",
+          "min": 0,
+          "max": 100,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -413,13 +415,16 @@
               },
               {
                 "color": "orange",
-                "value": 15
+                "value": 20
               },
               {
                 "color": "green",
-                "value": 30
+                "value": 40
               }
             ]
+          },
+          "color": {
+            "mode": "thresholds"
           }
         },
         "overrides": []
@@ -432,11 +437,79 @@
           "fields": "",
           "values": false
         },
-        "textMode": "auto",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "orientation": "auto"
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "minVizWidth": 75,
+        "minVizHeight": 75
+      }
+    },
+    {
+      "type": "gauge",
+      "title": "Battery per device",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "ble_device_battery_percent{instance=~\"$instance\"}",
+          "legendFormat": "{{name}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 20
+              },
+              {
+                "color": "green",
+                "value": 40
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "minVizWidth": 75,
+        "minVizHeight": 75
       }
     },
     {
@@ -448,7 +521,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 10,
         "w": 24,
         "h": 9
       },
@@ -724,7 +797,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 19,
         "w": 12,
         "h": 9
       },
@@ -784,7 +857,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 13,
+        "y": 19,
         "w": 12,
         "h": 9
       },
@@ -844,7 +917,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 28,
         "w": 8,
         "h": 8
       },
@@ -905,7 +978,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 22,
+        "y": 28,
         "w": 8,
         "h": 8
       },
@@ -965,7 +1038,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 22,
+        "y": 28,
         "w": 8,
         "h": 8
       },
@@ -1024,7 +1097,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 36,
         "w": 8,
         "h": 8
       },
@@ -1088,7 +1161,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 30,
+        "y": 36,
         "w": 8,
         "h": 8
       },
@@ -1147,7 +1220,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 30,
+        "y": 36,
         "w": 8,
         "h": 8
       },
@@ -1211,7 +1284,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 44,
         "w": 24,
         "h": 1
       },
@@ -1226,7 +1299,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 45,
         "w": 12,
         "h": 9
       },
@@ -1318,7 +1391,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 39,
+        "y": 45,
         "w": 12,
         "h": 9
       },
@@ -1379,7 +1452,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 54,
         "w": 12,
         "h": 7
       },
@@ -1451,7 +1524,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 48,
+        "y": 54,
         "w": 12,
         "h": 7
       },
@@ -1518,7 +1591,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 55,
+        "y": 61,
         "w": 8,
         "h": 7
       },
@@ -1585,7 +1658,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 55,
+        "y": 61,
         "w": 8,
         "h": 7
       },
@@ -1652,7 +1725,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 55,
+        "y": 61,
         "w": 8,
         "h": 7
       },
