@@ -327,18 +327,19 @@ def overview():
     )
     L.newline()
     p.append(row("Thread", L.place(24, 1)))
-    p.append(timeseries("Parent RSSI (as a child)", [q(f"gateway_thread_parent_rssi_dbm{{{I}}}", "{{instance}}")],
-                        L.place(8, 8), unit=DBM))
-    p.append(timeseries("Strongest neighbor RSSI", [q(f"gateway_thread_best_neighbor_rssi_dbm{{{I}}}", "{{instance}}")],
-                        L.place(8, 8), unit=DBM))
-    p.append(timeseries("Neighbors", [q(f"gateway_thread_neighbors{{{I}}}", "{{instance}}")], L.place(8, 8),
+    # A child has a parent, a router only neighbors: the parent's RSSI if there is one, else the strongest
+    # neighbor's (`or` takes the second only for gateways without the first).
+    p.append(timeseries("Thread link RSSI",
+                        [q(f"gateway_thread_parent_rssi_dbm{{{I}}} or gateway_thread_best_neighbor_rssi_dbm{{{I}}}",
+                           "{{instance}}")],
+                        L.place(12, 8), unit=DBM,
+                        description="As a child: the parent. As a router: the strongest neighbor."))
+    p.append(timeseries("Neighbors", [q(f"gateway_thread_neighbors{{{I}}}", "{{instance}}")], L.place(12, 8),
                         decimals=0, min=0))
-    p.append(timeseries("Parent link quality (LQI, 0..3)", [q(f"gateway_thread_parent_lqi{{{I}}}", "{{instance}}")],
-                        L.place(8, 8), decimals=0, min=0, max=3))
     p.append(timeseries("Scrape duration (round trip over Thread)",
-                        [q(f'scrape_duration_seconds{{job="gateways", {I}}}', "{{instance}}")], L.place(8, 8),
+                        [q(f'scrape_duration_seconds{{job="gateways", {I}}}', "{{instance}}")], L.place(12, 8),
                         unit="s"))
-    p.append(timeline("Thread role", [q(f"gateway_thread_info{{{I}}}", "{{instance}}: {{role}}")], L.place(8, 8),
+    p.append(timeline("Thread role", [q(f"gateway_thread_info{{{I}}}", "{{instance}}: {{role}}")], L.place(12, 8),
                       mapping({1: ("", "green")}),
                       description="One row per gateway and role it had in the time range."))
     L.newline()
