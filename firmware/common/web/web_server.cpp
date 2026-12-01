@@ -7,6 +7,8 @@
 
 #include "web_server.h"
 
+#include "metrics.h"
+
 #include <platform/CHIPDeviceLayer.h>
 
 #include <openthread/tcp.h>
@@ -30,8 +32,8 @@ constexpr uint32_t kSweepMs = 2000;
 enum class State : uint8_t {
 	kFree,
 	kReading,  /* waiting for the end of the request headers */
-	kBuilding, /* the status JSON is being written on the Matter thread */
-	kSending,  /* response queued, end of stream sent */
+	kBuilding, /* the status JSON or a metrics chunk is being written on the Matter thread */
+	kSending,  /* response queued; end of stream sent unless more metrics chunks follow */
 	kClosed,   /* disconnected, to be deinitialized */
 };
 
@@ -41,6 +43,9 @@ struct Connection {
 	State mState;
 	uint8_t mGeneration; /* tells a reused slot from the one a JSON build was started for */
 	bool mHoldsJson;
+	bool mMetrics;	    /* GET /metrics: sent in chunks through sJson */
+	bool mLastChunk;    /* the metrics chunk being sent is the last one */
+	uint32_t mNextLine; /* the first metrics line of the next chunk */
 	int64_t mStartMs;
 	char mRequestLine[96];
 	size_t mRequestLineLength;
@@ -59,8 +64,10 @@ const uint8_t sPage[] = {
 Connection sConnections[CONFIG_GATEWAY_WEB_CONNECTIONS];
 otTcpListener sListener;
 StatusWriter sWriter;
+MetricsWriter sMetricsWriter;
 
-/* One JSON buffer: a second status request while it is in use gets 503 (the page retries). */
+/* One JSON buffer, also for the metrics chunks: a second request while it is in use gets 503 (the
+ * page retries, Prometheus scrapes again next time). */
 char sJson[CONFIG_GATEWAY_WEB_JSON_BUFFER];
 bool sJsonBusy;
 
@@ -80,6 +87,28 @@ void ReleaseJson(Connection &c)
 	}
 }
 
+void Abort(Connection &c)
+{
+	otTcpAbort(&c.mEndpoint);
+	ReleaseJson(c);
+	c.mState = State::kClosed;
+	k_work_reschedule(&sSweepWork, K_NO_WAIT);
+}
+
+/* Work item argument: the connection slot and its generation, to tell a reused slot. */
+intptr_t WorkArg(const Connection &c)
+{
+	return intptr_t((size_t(c.mGeneration) << 8) | size_t(&c - sConnections));
+}
+
+/* The connection a work item was scheduled for, or null if it went away meanwhile. Lock held. */
+Connection *FromWorkArg(intptr_t arg)
+{
+	Connection &c = sConnections[size_t(arg) & 0xFF];
+
+	return c.mState == State::kBuilding && c.mGeneration == uint8_t(size_t(arg) >> 8) ? &c : nullptr;
+}
+
 void Send(Connection &c, const char *status, const char *type, const char *extraHeaders, const void *body,
 	  size_t length)
 {
@@ -94,10 +123,7 @@ void Send(Connection &c, const char *status, const char *type, const char *extra
 	if (otTcpSendByReference(&c.mEndpoint, &c.mHeadBuffer, length ? OT_TCP_SEND_MORE_TO_COME : 0) != OT_ERROR_NONE ||
 	    (length && otTcpSendByReference(&c.mEndpoint, &c.mBodyBuffer, 0) != OT_ERROR_NONE) ||
 	    otTcpSendEndOfStream(&c.mEndpoint) != OT_ERROR_NONE) {
-		otTcpAbort(&c.mEndpoint);
-		ReleaseJson(c);
-		c.mState = State::kClosed;
-		k_work_reschedule(&sSweepWork, K_NO_WAIT);
+		Abort(c);
 	}
 }
 
@@ -109,8 +135,6 @@ void SendText(Connection &c, const char *status)
 /* Matter thread: write the JSON, then answer the connection it was asked for. */
 void BuildStatus(intptr_t arg)
 {
-	const size_t index = size_t(arg) & 0xFF;
-	const uint8_t generation = uint8_t(size_t(arg) >> 8);
 	bool busy;
 	size_t length = 0;
 
@@ -124,15 +148,16 @@ void BuildStatus(intptr_t arg)
 	}
 
 	OtLock lock;
-	Connection &c = sConnections[index];
+	Connection *connection = FromWorkArg(arg);
 
-	if (c.mState != State::kBuilding || c.mGeneration != generation) {
-		/* The connection went away meanwhile. */
+	if (!connection) {
 		if (!busy) {
 			sJsonBusy = false;
 		}
 		return;
 	}
+	Connection &c = *connection;
+
 	if (busy) {
 		SendText(c, "503 Service Unavailable");
 	} else if (length == 0) {
@@ -142,6 +167,89 @@ void BuildStatus(intptr_t arg)
 	} else {
 		c.mHoldsJson = true;
 		Send(c, "200 OK", "application/json", "Cache-Control: no-store\r\n", sJson, length);
+	}
+}
+
+/* Matter thread: write the next metrics chunk into sJson and send it. The first chunk takes
+ * sJson and sends the head; the connection keeps sJson until the last chunk is acknowledged. */
+void BuildMetrics(intptr_t arg)
+{
+	uint32_t firstLine;
+	bool first;
+
+	{
+		OtLock lock;
+		Connection *c = FromWorkArg(arg);
+
+		if (!c) {
+			return;
+		}
+		first = !c->mHoldsJson;
+		if (first) {
+			if (sJsonBusy) {
+				SendText(*c, "503 Service Unavailable");
+				return;
+			}
+			/* Held from now on: a disconnect while writing releases it, and the generation check
+			 * below drops the chunk. */
+			sJsonBusy = true;
+			c->mHoldsJson = true;
+		}
+		firstLine = c->mNextLine;
+	}
+
+	Metrics m(sJson, sizeof(sJson), firstLine);
+
+	sMetricsWriter(m);
+
+	OtLock lock;
+	Connection *connection = FromWorkArg(arg);
+
+	if (!connection) {
+		return;
+	}
+	Connection &c = *connection;
+
+	if (m.Stuck()) {
+		LOG_WRN("web: metrics line %u does not fit in %u bytes", unsigned(m.NextLine()), unsigned(sizeof(sJson)));
+		if (first) {
+			ReleaseJson(c);
+			SendText(c, "500 Internal Server Error");
+		} else {
+			Abort(c);
+		}
+		return;
+	}
+
+	const bool last = m.Complete();
+	bool ok = true;
+
+	c.mNextLine = m.NextLine();
+	c.mLastChunk = last;
+	c.mStartMs = k_uptime_get(); /* the timeout applies to each chunk */
+	c.mState = State::kSending;
+	if (first) {
+		const int n = snprintf(c.mHead, sizeof(c.mHead),
+				       "HTTP/1.1 200 OK\r\nContent-Type: text/plain; version=0.0.4; charset=utf-8\r\n"
+				       "Cache-Control: no-store\r\nConnection: close\r\n\r\n");
+
+		c.mHeadBuffer = { nullptr, reinterpret_cast<const uint8_t *>(c.mHead), size_t(n) };
+		ok = otTcpSendByReference(&c.mEndpoint, &c.mHeadBuffer, OT_TCP_SEND_MORE_TO_COME) == OT_ERROR_NONE;
+	}
+	/* Empty only if lines vanished since the last chunk: then there is nothing left to send. */
+	if (ok && m.Length()) {
+		c.mBodyBuffer = { nullptr, reinterpret_cast<const uint8_t *>(sJson), m.Length() };
+		ok = otTcpSendByReference(&c.mEndpoint, &c.mBodyBuffer, last ? 0 : OT_TCP_SEND_MORE_TO_COME) ==
+		     OT_ERROR_NONE;
+	} else if (ok) {
+		c.mLastChunk = true;
+		ReleaseJson(c);
+	}
+	if (ok && c.mLastChunk) {
+		ok = otTcpSendEndOfStream(&c.mEndpoint) == OT_ERROR_NONE;
+	}
+	if (!ok) {
+		Abort(c);
 	}
 }
 
@@ -162,8 +270,13 @@ void Respond(Connection &c)
 		     sPage, sizeof(sPage));
 	} else if (strcmp(path, "/api/status") == 0) {
 		c.mState = State::kBuilding;
-		const intptr_t arg = intptr_t((size_t(c.mGeneration) << 8) | size_t(&c - sConnections));
-		if (chip::DeviceLayer::PlatformMgr().ScheduleWork(BuildStatus, arg) != CHIP_NO_ERROR) {
+		if (chip::DeviceLayer::PlatformMgr().ScheduleWork(BuildStatus, WorkArg(c)) != CHIP_NO_ERROR) {
+			SendText(c, "503 Service Unavailable");
+		}
+	} else if (strcmp(path, "/metrics") == 0 && sMetricsWriter) {
+		c.mState = State::kBuilding;
+		c.mMetrics = true;
+		if (chip::DeviceLayer::PlatformMgr().ScheduleWork(BuildMetrics, WorkArg(c)) != CHIP_NO_ERROR) {
 			SendText(c, "503 Service Unavailable");
 		}
 	} else {
@@ -220,9 +333,18 @@ void OnSendDone(otTcpEndpoint *endpoint, otLinkedBuffer *data)
 {
 	Connection &c = *static_cast<Connection *>(otTcpEndpointGetContext(endpoint));
 
-	if (data == &c.mBodyBuffer) {
-		ReleaseJson(c);
+	if (data != &c.mBodyBuffer) {
+		return;
 	}
+	if (c.mMetrics && !c.mLastChunk && c.mState == State::kSending) {
+		/* sJson is free to take the next chunk; the connection keeps holding it. */
+		c.mState = State::kBuilding;
+		if (chip::DeviceLayer::PlatformMgr().ScheduleWork(BuildMetrics, WorkArg(c)) != CHIP_NO_ERROR) {
+			Abort(c);
+		}
+		return;
+	}
+	ReleaseJson(c);
 }
 
 void OnDisconnected(otTcpEndpoint *endpoint, otTcpDisconnectedReason)
@@ -255,6 +377,9 @@ otTcpIncomingConnectionAction OnAcceptReady(otTcpListener *, const otSockAddr *,
 		c.mState = State::kReading;
 		c.mGeneration++;
 		c.mHoldsJson = false;
+		c.mMetrics = false;
+		c.mLastChunk = false;
+		c.mNextLine = 0;
 		c.mStartMs = k_uptime_get();
 		c.mRequestLineLength = 0;
 		c.mRequestLineDone = false;
@@ -298,7 +423,7 @@ void Sweep(k_work *)
 }
 } /* namespace */
 
-void Init(StatusWriter writer)
+void Init(StatusWriter writer, MetricsWriter metrics)
 {
 	static bool sStarted;
 
@@ -306,6 +431,7 @@ void Init(StatusWriter writer)
 		return;
 	}
 	sWriter = writer;
+	sMetricsWriter = metrics;
 	k_work_init_delayable(&sSweepWork, Sweep);
 
 	otTcpListenerInitializeArgs args = {};

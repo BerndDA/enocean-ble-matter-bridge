@@ -595,6 +595,7 @@ void EnOceanManager::HandleTelegram(const Telegram &t)
 		if (d.mProvider && d.mProvider->GetData().mId == t.mSender) {
 			d.mDbm = t.mDbm;
 			d.mLastSeenMs = now;
+			d.mTelegrams++;
 			device = device ? device : &d;
 		}
 	}
@@ -709,6 +710,7 @@ size_t EnOceanManager::GetDevices(DeviceInfo *out, size_t max) const
 		out[n].mPowerW = device.mPowerW;
 		out[n].mDbm = device.mDbm;
 		out[n].mLastSeenMs = device.mLastSeenMs;
+		out[n].mTelegrams = device.mTelegrams;
 		n++;
 	}
 	return n;

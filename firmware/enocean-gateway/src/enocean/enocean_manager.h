@@ -88,6 +88,7 @@ public:
 		uint32_t mPowerW;
 		int8_t mDbm;
 		int64_t mLastSeenMs; /* 0 = not heard since start */
+		uint32_t mTelegrams; /* telegrams from its sender ID since start */
 	};
 
 	struct SeenInfo {
@@ -154,6 +155,7 @@ private:
 		uint32_t mPowerW = 0;
 		int8_t mDbm = 0;
 		int64_t mLastSeenMs = 0;
+		uint32_t mTelegrams = 0;
 	};
 
 	/* Per Eltako actuator (shared by its endpoints): contacts from the confirmations, stepping. */

@@ -80,7 +80,7 @@ DIAG     := $(APP_DIR)/build-diag$(SUFFIX)
 RELEASE  := $(APP_DIR)/build-release$(SUFFIX)
 
 # Host unit tests: every tests/host/<name>/Makefile of the app
-TESTS    := $(patsubst %/Makefile,%,$(wildcard $(APP_DIR)/tests/host/*/Makefile))
+TESTS    := $(patsubst %/Makefile,%,$(wildcard $(APP_DIR)/tests/host/*/Makefile firmware/common/tests/host/*/Makefile))
 
 # Measurement settings (make measure MINUTES=20 THERMOSTAT=00:1A:22:0F:3F:02)
 MINUTES    ?= 20
@@ -144,7 +144,7 @@ diag: ## Build the diagnostics firmware (stack, heap, thread statistics) into bu
 diag-flash: diag ## Build and flash the diagnostics firmware
 	@$(call flash_dir,$(DIAG))
 
-test: ## Run the app's host unit tests (BTHome parser, ESP3/EEP parser, Nuki protocol)
+test: ## Run the app's and the common host unit tests (BTHome parser, ESP3/EEP parser, Nuki protocol, metrics writer)
 	@$(foreach t,$(TESTS),$(MAKE) --no-print-directory -C $(t) &&) true
 
 zap: ## Regenerate the Matter data model code after editing bridge.zap

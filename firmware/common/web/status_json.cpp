@@ -1,7 +1,8 @@
 /*
- * Shared sections of the status JSON. See status_json.h.
+ * Shared sections of the status JSON (status_json.h) and of the metrics (metrics.h).
  */
 
+#include "metrics.h"
 #include "status_json.h"
 
 #include <app/InteractionModelEngine.h>
@@ -163,6 +164,107 @@ void WriteMatter(Json &j)
 	j.Close('}');
 }
 
+void WriteSystemMetrics(Metrics &m, const char *app)
+{
+	auto &diag = DeviceLayer::GetDiagnosticDataProvider();
+	uint64_t heapFree = 0, heapUsed = 0, heapHigh = 0;
+	uint16_t rebootCount = 0;
+	DeviceLayer::BootReasonType reason = DeviceLayer::BootReasonType::kUnspecified;
+
+	diag.GetCurrentHeapFree(heapFree);
+	diag.GetCurrentHeapUsed(heapUsed);
+	diag.GetCurrentHeapHighWatermark(heapHigh);
+	diag.GetRebootCount(rebootCount);
+	diag.GetBootReason(reason);
+
+	Labels info;
+	info.Add("app", app)
+		.Add("version", APP_VERSION_STRING)
+		.Add("sdk", NCS_VERSION_STRING)
+		.Add("board", CONFIG_BOARD)
+		.Add("boot_reason", BootReason(reason));
+	m.Info("gateway_info", info);
+	m.Gauge("gateway_uptime_seconds", k_uptime_get() / 1000);
+	m.Counter("gateway_boots_total", rebootCount);
+	m.Gauge("gateway_heap_free_bytes", heapFree);
+	m.Gauge("gateway_heap_used_bytes", heapUsed);
+	m.Gauge("gateway_heap_high_watermark_bytes", heapHigh);
+}
+
+void WriteThreadMetrics(Metrics &m)
+{
+	otInstance *ot = openthread_get_default_instance();
+	char network[OT_NETWORK_NAME_MAX_SIZE + 1];
+	bool hasParent = false;
+	int8_t parentRssi = 0;
+	otRouterInfo parent = {};
+	int neighbors = 0;
+	int8_t best = -128;
+
+	/* Read under the lock, write without it. */
+	DeviceLayer::ThreadStackMgr().LockThreadStack();
+	const otDeviceRole role = otThreadGetDeviceRole(ot);
+	snprintf(network, sizeof(network), "%s", otThreadGetNetworkName(ot));
+	const uint8_t channel = otLinkGetChannel(ot);
+	const otPanId panId = otLinkGetPanId(ot);
+	const uint32_t partition = otThreadGetPartitionId(ot);
+
+	hasParent = role == OT_DEVICE_ROLE_CHILD && otThreadGetParentAverageRssi(ot, &parentRssi) == OT_ERROR_NONE &&
+		    otThreadGetParentInfo(ot, &parent) == OT_ERROR_NONE;
+
+	otNeighborInfoIterator it = OT_NEIGHBOR_INFO_ITERATOR_INIT;
+	otNeighborInfo neighbor;
+
+	while (otThreadGetNextNeighborInfo(ot, &it, &neighbor) == OT_ERROR_NONE) {
+		neighbors++;
+		best = MAX(best, neighbor.mAverageRssi);
+	}
+	DeviceLayer::ThreadStackMgr().UnlockThreadStack();
+
+	char text[12];
+	Labels info;
+
+	info.Add("role", otThreadDeviceRoleToString(role)).Add("network", network).Add("channel", channel);
+	snprintf(text, sizeof(text), "%04x", panId);
+	info.Add("pan_id", text);
+	snprintf(text, sizeof(text), "%08x", unsigned(partition));
+	info.Add("partition", text);
+	m.Info("gateway_thread_info", info);
+
+	/* Families are always declared, so the lines stay in place when the role changes. */
+	m.Family("gateway_thread_parent_rssi_dbm", "gauge");
+	if (hasParent) {
+		m.Sample("gateway_thread_parent_rssi_dbm", parentRssi);
+	}
+	m.Family("gateway_thread_parent_lqi", "gauge");
+	if (hasParent) {
+		m.Sample("gateway_thread_parent_lqi", parent.mLinkQualityIn);
+	}
+	m.Gauge("gateway_thread_neighbors", neighbors);
+	m.Family("gateway_thread_best_neighbor_rssi_dbm", "gauge");
+	if (neighbors) {
+		m.Sample("gateway_thread_best_neighbor_rssi_dbm", best);
+	}
+}
+
+void WriteMatterMetrics(Metrics &m)
+{
+	Server &server = Server::GetInstance();
+
+	m.Gauge("gateway_matter_commissioning_open",
+		server.GetCommissioningWindowManager().IsCommissioningWindowOpen() ? 1 : 0);
+	m.Gauge("gateway_matter_subscriptions", app::InteractionModelEngine::GetInstance()->GetNumActiveReadHandlers(
+							 app::ReadHandler::InteractionType::Subscribe));
+	m.Family("gateway_matter_fabric_info", "gauge");
+	for (const auto &fabric : server.GetFabricTable()) {
+		const CharSpan label = fabric.GetFabricLabel();
+		Labels l;
+
+		l.Add("index", fabric.GetFabricIndex()).Add("vendor_id", int(fabric.GetVendorId())).Add("label", label.data(), label.size());
+		m.Sample("gateway_matter_fabric_info", 1, &l);
+	}
+}
+
 } /* namespace */
 
 void WriteCommonStatus(Json &j)
@@ -170,6 +272,13 @@ void WriteCommonStatus(Json &j)
 	WriteSystem(j);
 	WriteThread(j);
 	WriteMatter(j);
+}
+
+void WriteCommonMetrics(Metrics &m, const char *app)
+{
+	WriteSystemMetrics(m, app);
+	WriteThreadMetrics(m);
+	WriteMatterMetrics(m);
 }
 
 } /* namespace Gateway::Web */

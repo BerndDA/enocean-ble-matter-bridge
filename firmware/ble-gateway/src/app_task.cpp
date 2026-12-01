@@ -145,7 +145,7 @@ CHIP_ERROR AppTask::Init()
 		Gateway::NetLog::Init();
 #endif
 #ifdef CONFIG_GATEWAY_WEB
-		Gateway::Web::Init(Gateway::WriteWebStatus);
+		Gateway::Web::Init(Gateway::WriteWebStatus, Gateway::WriteWebMetrics);
 #endif
 		return CHIP_NO_ERROR;
 	} }));

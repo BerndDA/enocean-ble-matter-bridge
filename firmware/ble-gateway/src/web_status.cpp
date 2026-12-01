@@ -7,6 +7,7 @@
 #include "bridge_manager.h"
 #include "bthome_sensor_manager.h"
 #include "sensor_scanner.h"
+#include "web/metrics.h"
 #include "web/status_json.h"
 
 #include <zephyr/bluetooth/addr.h>
@@ -153,6 +154,11 @@ size_t WriteWebStatus(char *buf, size_t size)
 	WriteSeen(j);
 	j.Close('}');
 	return j.Done();
+}
+
+void WriteWebMetrics(Web::Metrics &m)
+{
+	Web::WriteCommonMetrics(m, "ble");
 }
 
 } /* namespace Gateway */

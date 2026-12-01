@@ -8,6 +8,7 @@
 #include "door_lock_device.h"
 #include "nuki_client.h"
 #include "nuki_matter.h"
+#include "web/metrics.h"
 #include "web/status_json.h"
 
 #include <zephyr/bluetooth/addr.h>
@@ -140,6 +141,11 @@ size_t WriteWebStatus(char *buf, size_t size)
 	j.Close(']');
 	j.Close('}');
 	return j.Done();
+}
+
+void WriteWebMetrics(Web::Metrics &m)
+{
+	Web::WriteCommonMetrics(m, "nuki");
 }
 
 } /* namespace Gateway */
