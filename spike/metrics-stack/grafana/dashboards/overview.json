@@ -78,7 +78,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "gateway_uptime_seconds{instance=~\"$instance\"} * on(instance) group_left(app, version, board, boot_reason) gateway_info * on(instance) group_left(role, network, channel) gateway_thread_info",
+          "expr": "(gateway_uptime_seconds{instance=~\"$instance\"} * on(instance) group_left(app, version, board, boot_reason) gateway_info * on(instance) group_left(role, network, channel) gateway_thread_info) + 0",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true,
@@ -90,7 +90,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "gateway_boots_total{instance=~\"$instance\"} * on(instance) group_left(app, version, board, boot_reason) gateway_info * on(instance) group_left(role, network, channel) gateway_thread_info",
+          "expr": "(gateway_boots_total{instance=~\"$instance\"} * on(instance) group_left(app, version, board, boot_reason) gateway_info * on(instance) group_left(role, network, channel) gateway_thread_info) + 0",
           "legendFormat": "__auto",
           "refId": "B",
           "instant": true,
@@ -102,7 +102,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "gateway_matter_subscriptions{instance=~\"$instance\"} * on(instance) group_left(app, version, board, boot_reason) gateway_info * on(instance) group_left(role, network, channel) gateway_thread_info",
+          "expr": "(gateway_matter_subscriptions{instance=~\"$instance\"} * on(instance) group_left(app, version, board, boot_reason) gateway_info * on(instance) group_left(role, network, channel) gateway_thread_info) + 0",
           "legendFormat": "__auto",
           "refId": "C",
           "instant": true,

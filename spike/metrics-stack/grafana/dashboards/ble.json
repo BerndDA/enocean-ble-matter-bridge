@@ -446,7 +446,7 @@
     },
     {
       "type": "gauge",
-      "title": "Battery per device",
+      "title": "Sensor battery",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -454,7 +454,7 @@
       "gridPos": {
         "x": 0,
         "y": 4,
-        "w": 24,
+        "w": 12,
         "h": 6
       },
       "targets": [
@@ -513,6 +513,76 @@
       }
     },
     {
+      "type": "gauge",
+      "title": "Thermostat battery",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "ble_device_battery_volts{instance=~\"$instance\"} and on(instance, address) ble_thermostat_target_celsius",
+          "legendFormat": "{{name}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "volt",
+          "decimals": 2,
+          "min": 2.0,
+          "max": 3.2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 2.4
+              },
+              {
+                "color": "green",
+                "value": 2.6
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "minVizWidth": 75,
+        "minVizHeight": 75
+      },
+      "description": "2 AA cells. Red below 2.4 V, where eq3-custom-fw 2.02 (like eQ-3's own firmware) raises its low-battery flag; orange from 2.6 V down as an early hint."
+    },
+    {
       "type": "table",
       "title": "Devices heard",
       "datasource": {
@@ -523,7 +593,7 @@
         "x": 0,
         "y": 10,
         "w": 24,
-        "h": 9
+        "h": 11
       },
       "targets": [
         {
@@ -531,7 +601,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "ble_device_temperature_celsius{instance=~\"$instance\"}",
+          "expr": "(ble_device_temperature_celsius{instance=~\"$instance\"}) + 0",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true,
@@ -543,7 +613,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "ble_device_humidity_percent{instance=~\"$instance\"}",
+          "expr": "(ble_device_humidity_percent{instance=~\"$instance\"}) + 0",
           "legendFormat": "__auto",
           "refId": "B",
           "instant": true,
@@ -555,7 +625,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "ble_device_battery_percent{instance=~\"$instance\"}",
+          "expr": "(ble_device_battery_percent{instance=~\"$instance\"}) + 0",
           "legendFormat": "__auto",
           "refId": "C",
           "instant": true,
@@ -567,7 +637,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "ble_device_battery_volts{instance=~\"$instance\"}",
+          "expr": "(ble_device_battery_volts{instance=~\"$instance\"}) + 0",
           "legendFormat": "__auto",
           "refId": "D",
           "instant": true,
@@ -579,7 +649,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "ble_device_rssi_dbm{instance=~\"$instance\"}",
+          "expr": "(ble_device_rssi_dbm{instance=~\"$instance\"}) + 0",
           "legendFormat": "__auto",
           "refId": "E",
           "instant": true,
@@ -591,7 +661,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "ble_device_last_seen_age_seconds{instance=~\"$instance\"}",
+          "expr": "(ble_device_last_seen_age_seconds{instance=~\"$instance\"}) + 0",
           "legendFormat": "__auto",
           "refId": "F",
           "instant": true,
@@ -603,7 +673,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "ble_device_max_gap_seconds{instance=~\"$instance\"}",
+          "expr": "(ble_device_max_gap_seconds{instance=~\"$instance\"}) + 0",
           "legendFormat": "__auto",
           "refId": "G",
           "instant": true,
@@ -742,7 +812,7 @@
         },
         "sortBy": [
           {
-            "displayName": "name",
+            "displayName": "Device",
             "desc": false
           }
         ]
@@ -769,7 +839,9 @@
               "Value #E": "RSSI",
               "Value #F": "Last heard",
               "Value #G": "Longest gap",
-              "instance": "Gateway"
+              "instance": "Gateway",
+              "name": "Device",
+              "address": "Address"
             },
             "indexByName": {
               "name": 0,
@@ -797,7 +869,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 19,
+        "y": 21,
         "w": 12,
         "h": 9
       },
@@ -857,7 +929,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 19,
+        "y": 21,
         "w": 12,
         "h": 9
       },
@@ -917,7 +989,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 30,
         "w": 8,
         "h": 8
       },
@@ -978,7 +1050,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 28,
+        "y": 30,
         "w": 8,
         "h": 8
       },
@@ -1038,7 +1110,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 28,
+        "y": 30,
         "w": 8,
         "h": 8
       },
@@ -1097,7 +1169,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 38,
         "w": 8,
         "h": 8
       },
@@ -1161,7 +1233,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 36,
+        "y": 38,
         "w": 8,
         "h": 8
       },
@@ -1220,7 +1292,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 36,
+        "y": 38,
         "w": 8,
         "h": 8
       },
@@ -1284,7 +1356,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 46,
         "w": 24,
         "h": 1
       },
@@ -1299,7 +1371,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 47,
         "w": 12,
         "h": 9
       },
@@ -1391,7 +1463,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 45,
+        "y": 47,
         "w": 12,
         "h": 9
       },
@@ -1452,7 +1524,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 56,
         "w": 12,
         "h": 7
       },
@@ -1524,7 +1596,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 54,
+        "y": 56,
         "w": 12,
         "h": 7
       },
@@ -1591,7 +1663,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 61,
+        "y": 63,
         "w": 8,
         "h": 7
       },
@@ -1658,7 +1730,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 61,
+        "y": 63,
         "w": 8,
         "h": 7
       },
@@ -1725,7 +1797,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 61,
+        "y": 63,
         "w": 8,
         "h": 7
       },

@@ -206,7 +206,9 @@ def timeline(title, targets, pos, mappings, **kw):
 def table(title, targets, pos, hide=(), rename=None, order=None, overrides=None, sort=None, **kw):
     """Instant queries with identical label sets, merged into one row per series."""
     for t in targets:
-        t.update({"instant": True, "range": False, "format": "table"})
+        # "+ 0" drops the metric name; with it, each query's rows differ in __name__ and the merge can't join
+        # them into one row per series.
+        t.update({"expr": f"({t['expr']}) + 0", "instant": True, "range": False, "format": "table"})
     excluded = {name: True for name in ("Time", "job", "node", "__name__", *hide)}
     transformations = [
         {"id": "merge", "options": {}},
@@ -395,9 +397,10 @@ def enocean():
                 q(dev("enocean_device_telegrams_total")),
                 q(dev("enocean_device_stepping")),
             ],
-            L.place(24, 9),
+            L.place(24, 11),  # 8 devices plus header without scrolling
             rename={"Value #A": "State", "Value #B": "Power", "Value #C": "RSSI", "Value #D": "Last heard",
-                    "Value #E": "Telegrams", "Value #F": "Stepping", "instance": "Gateway"},
+                    "Value #E": "Telegrams", "Value #F": "Stepping", "instance": "Gateway", "name": "Device",
+                    "id": "ID", "endpoint": "Endpoint", "kind": "Kind", "type": "Type", "lamp": "Lamp"},
             order=["name", "Value #A", "Value #B", "Value #C", "Value #D", "Value #E", "Value #F", "id", "endpoint",
                    "kind", "type", "lamp", "instance"],
             overrides=[
@@ -407,7 +410,7 @@ def enocean():
                 column("Last heard", unit="s"),
                 column("Stepping", mappings=YES_NO),
             ],
-            sort="name",
+            sort="Device",
         )
     )
     p.append(timeline("On / off", [q(f"enocean_device_on{{{I}}}", "{{name}}")], L.place(24, 9), ON_OFF))
@@ -456,8 +459,13 @@ def ble():
     p.append(gauge("Lowest battery", [q(f"min(ble_device_battery_percent{{{I}}})")], L.place(4, 4), unit="percent",
                    steps=BATTERY_STEPS))
     L.newline()
-    p.append(gauge("Battery per device", [q(f"ble_device_battery_percent{{{I}}}", "{{name}}")], L.place(24, 6),
+    p.append(gauge("Sensor battery", [q(f"ble_device_battery_percent{{{I}}}", "{{name}}")], L.place(12, 6),
                    unit="percent", steps=BATTERY_STEPS))
+    # eQ-3 thermostats send no percentage, only the voltage of their 2 AA cells (and a battery-low flag)
+    p.append(gauge("Thermostat battery", [q(thermo("ble_device_battery_volts"), "{{name}}")], L.place(12, 6),
+                   unit="volt", min=2.0, max=3.2, decimals=2, steps=[(0, "red"), (2.4, "orange"), (2.6, "green")],
+                   description="2 AA cells. Red below 2.4 V, where eq3-custom-fw 2.02 (like eQ-3's own firmware) "
+                               "raises its low-battery flag; orange from 2.6 V down as an early hint."))
     p.append(
         table(
             "Devices heard",
@@ -470,9 +478,10 @@ def ble():
                 q(f"ble_device_last_seen_age_seconds{{{I}}}"),
                 q(f"ble_device_max_gap_seconds{{{I}}}"),
             ],
-            L.place(24, 9),
+            L.place(24, 11),  # 8 devices plus header without scrolling
             rename={"Value #A": "Temperature", "Value #B": "Humidity", "Value #C": "Battery", "Value #D": "Voltage",
-                    "Value #E": "RSSI", "Value #F": "Last heard", "Value #G": "Longest gap", "instance": "Gateway"},
+                    "Value #E": "RSSI", "Value #F": "Last heard", "Value #G": "Longest gap", "instance": "Gateway",
+                    "name": "Device", "address": "Address"},
             order=["name", "Value #A", "Value #B", "Value #C", "Value #D", "Value #E", "Value #F", "Value #G",
                    "address", "instance"],
             overrides=[
@@ -484,7 +493,7 @@ def ble():
                 column("Last heard", unit="s"),
                 column("Longest gap", unit="s"),
             ],
-            sort="name",
+            sort="Device",
             description="Every BTHome device the gateway hears; bridged ones show their Matter name.",
         )
     )

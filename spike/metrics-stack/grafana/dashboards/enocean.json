@@ -478,7 +478,7 @@
         "x": 0,
         "y": 4,
         "w": 24,
-        "h": 9
+        "h": 11
       },
       "targets": [
         {
@@ -486,7 +486,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "enocean_device_on{instance=~\"$instance\"} * on(instance, endpoint) group_left(kind, type, lamp) enocean_device_info",
+          "expr": "(enocean_device_on{instance=~\"$instance\"} * on(instance, endpoint) group_left(kind, type, lamp) enocean_device_info) + 0",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true,
@@ -498,7 +498,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "enocean_device_power_watts{instance=~\"$instance\"} * on(instance, endpoint) group_left(kind, type, lamp) enocean_device_info",
+          "expr": "(enocean_device_power_watts{instance=~\"$instance\"} * on(instance, endpoint) group_left(kind, type, lamp) enocean_device_info) + 0",
           "legendFormat": "__auto",
           "refId": "B",
           "instant": true,
@@ -510,7 +510,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "enocean_device_rssi_dbm{instance=~\"$instance\"} * on(instance, endpoint) group_left(kind, type, lamp) enocean_device_info",
+          "expr": "(enocean_device_rssi_dbm{instance=~\"$instance\"} * on(instance, endpoint) group_left(kind, type, lamp) enocean_device_info) + 0",
           "legendFormat": "__auto",
           "refId": "C",
           "instant": true,
@@ -522,7 +522,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "enocean_device_last_seen_age_seconds{instance=~\"$instance\"} * on(instance, endpoint) group_left(kind, type, lamp) enocean_device_info",
+          "expr": "(enocean_device_last_seen_age_seconds{instance=~\"$instance\"} * on(instance, endpoint) group_left(kind, type, lamp) enocean_device_info) + 0",
           "legendFormat": "__auto",
           "refId": "D",
           "instant": true,
@@ -534,7 +534,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "enocean_device_telegrams_total{instance=~\"$instance\"} * on(instance, endpoint) group_left(kind, type, lamp) enocean_device_info",
+          "expr": "(enocean_device_telegrams_total{instance=~\"$instance\"} * on(instance, endpoint) group_left(kind, type, lamp) enocean_device_info) + 0",
           "legendFormat": "__auto",
           "refId": "E",
           "instant": true,
@@ -546,7 +546,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "enocean_device_stepping{instance=~\"$instance\"} * on(instance, endpoint) group_left(kind, type, lamp) enocean_device_info",
+          "expr": "(enocean_device_stepping{instance=~\"$instance\"} * on(instance, endpoint) group_left(kind, type, lamp) enocean_device_info) + 0",
           "legendFormat": "__auto",
           "refId": "F",
           "instant": true,
@@ -681,7 +681,7 @@
         },
         "sortBy": [
           {
-            "displayName": "name",
+            "displayName": "Device",
             "desc": false
           }
         ]
@@ -707,7 +707,13 @@
               "Value #D": "Last heard",
               "Value #E": "Telegrams",
               "Value #F": "Stepping",
-              "instance": "Gateway"
+              "instance": "Gateway",
+              "name": "Device",
+              "id": "ID",
+              "endpoint": "Endpoint",
+              "kind": "Kind",
+              "type": "Type",
+              "lamp": "Lamp"
             },
             "indexByName": {
               "name": 0,
@@ -737,7 +743,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 15,
         "w": 24,
         "h": 9
       },
@@ -804,7 +810,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 24,
         "w": 12,
         "h": 8
       },
@@ -863,7 +869,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 22,
+        "y": 24,
         "w": 12,
         "h": 8
       },
@@ -922,7 +928,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 32,
         "w": 12,
         "h": 8
       },
@@ -985,7 +991,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 30,
+        "y": 32,
         "w": 12,
         "h": 8
       },
@@ -1041,7 +1047,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 40,
         "w": 24,
         "h": 1
       },
@@ -1056,7 +1062,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 41,
         "w": 12,
         "h": 8
       },
@@ -1124,7 +1130,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 39,
+        "y": 41,
         "w": 12,
         "h": 8
       },
