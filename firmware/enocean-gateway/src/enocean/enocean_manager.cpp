@@ -728,6 +728,16 @@ size_t EnOceanManager::GetSeen(SeenInfo *out, size_t max) const
 	return n;
 }
 
+size_t EnOceanManager::GetSeenCount() const
+{
+	size_t n = 0;
+
+	for (const auto &seen : mSeen) {
+		n += seen.mId != 0;
+	}
+	return n;
+}
+
 void EnOceanManager::OnProviderDeleted(EnOceanProvider *provider)
 {
 	for (auto &device : mDevices) {

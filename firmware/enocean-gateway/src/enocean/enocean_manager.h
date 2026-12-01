@@ -87,8 +87,9 @@ public:
 		bool mHasPower;
 		uint32_t mPowerW;
 		int8_t mDbm;
+		uint32_t mTelegrams; /* telegrams from its sender ID since start (in the padding before
+					mLastSeenMs) */
 		int64_t mLastSeenMs; /* 0 = not heard since start */
-		uint32_t mTelegrams; /* telegrams from its sender ID since start */
 	};
 
 	struct SeenInfo {
@@ -143,6 +144,7 @@ public:
 
 	size_t GetDevices(DeviceInfo *out, size_t max) const;
 	size_t GetSeen(SeenInfo *out, size_t max) const;
+	size_t GetSeenCount() const;
 
 	/* Called from the provider destructor. */
 	void OnProviderDeleted(EnOceanProvider *provider);
@@ -152,10 +154,10 @@ private:
 		EnOceanProvider *mProvider = nullptr;
 		uint16_t mEndpoint = 0;
 		bool mHasPower = false;
-		uint32_t mPowerW = 0;
 		int8_t mDbm = 0;
-		int64_t mLastSeenMs = 0;
+		uint32_t mPowerW = 0;
 		uint32_t mTelegrams = 0;
+		int64_t mLastSeenMs = 0;
 	};
 
 	/* Per Eltako actuator (shared by its endpoints): contacts from the confirmations, stepping. */

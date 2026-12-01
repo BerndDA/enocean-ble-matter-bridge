@@ -29,6 +29,9 @@ using Nrf::MatterBridgedDevice;
 namespace
 {
 
+/* The device table, copied by GetDevices for the JSON and the metrics (both on the Matter thread). */
+EnOceanManager::DeviceInfo sDevices[EnOceanManager::kMaxDevices];
+
 void WriteTcm(Json &j)
 {
 	tcm_info info;
@@ -53,8 +56,8 @@ void WriteTcm(Json &j)
 
 void WriteDevices(Json &j)
 {
-	static EnOceanManager::DeviceInfo devices[EnOceanManager::kMaxDevices];
-	const size_t n = EnOceanManager::Instance().GetDevices(devices, ARRAY_SIZE(devices));
+	EnOceanManager::DeviceInfo *devices = sDevices;
+	const size_t n = EnOceanManager::Instance().GetDevices(devices, ARRAY_SIZE(sDevices));
 	const int64_t now = k_uptime_get();
 	char text[12];
 
@@ -178,8 +181,8 @@ void DeviceFamily(Metrics &m, const char *name, const char *type, const EnOceanM
 void WriteDeviceMetrics(Metrics &m)
 {
 	using Info = EnOceanManager::DeviceInfo;
-	static Info devices[EnOceanManager::kMaxDevices];
-	const size_t n = EnOceanManager::Instance().GetDevices(devices, ARRAY_SIZE(devices));
+	const Info *devices = sDevices;
+	const size_t n = EnOceanManager::Instance().GetDevices(sDevices, ARRAY_SIZE(sDevices));
 
 	m.Family("enocean_device_info", "gauge");
 	for (size_t i = 0; i < n; i++) {
@@ -253,12 +256,10 @@ namespace Gateway
 
 void WriteWebMetrics(Metrics &m)
 {
-	static EnOceanManager::SeenInfo seen[EnOceanManager::kMaxSeen];
-
 	Web::WriteCommonMetrics(m, "enocean");
 	WriteTcmMetrics(m);
 	WriteDeviceMetrics(m);
-	m.Gauge("enocean_seen_senders", EnOceanManager::Instance().GetSeen(seen, ARRAY_SIZE(seen)));
+	m.Gauge("enocean_seen_senders", EnOceanManager::Instance().GetSeenCount());
 }
 
 size_t WriteWebStatus(char *buf, size_t size)
