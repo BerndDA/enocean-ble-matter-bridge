@@ -1,22 +1,28 @@
 # metrics-stack
 
-Prometheus scrapes the gateways' `GET /metrics` every 30 s, and Grafana shows the data.
-There are no dashboards yet: open Explore and pick a metric.
+Prometheus scrapes the gateways' `GET /metrics` every 30 s, and Grafana shows the data in four dashboards
+(folder *Gateways*): **Gateways** (all gateways: reachability, versions, Thread, heap, Matter), **EnOcean**,
+**BLE sensors** and **Nuki**. Each one has a *Gateway* selector and links to the others.
 
 ```sh
 docker compose up -d
 ```
 
 - Prometheus: http://localhost:9090 (Status → Targets shows each gateway's scrape)
-- Grafana: http://localhost:3000, user `admin`, password `admin` unless `GRAFANA_ADMIN_PASSWORD` is set (in a
-  `.env` next to this file, which git ignores)
-- Ports, retention: `PROMETHEUS_PORT` (9090), `GRAFANA_PORT` (3000), `PROMETHEUS_RETENTION` (90d)
+- Grafana: http://localhost:3000, no login (everyone is admin; it's a spike on the local network)
+- Ports, retention (in a `.env` next to this file, which git ignores): `PROMETHEUS_PORT` (9090), `GRAFANA_PORT` (3000), `PROMETHEUS_RETENTION` (90d)
 
 ## Targets
 
 `prometheus/targets/gateways.yml` lists one global IPv6 address per gateway (`make hosts`). Prometheus reads
 it again within a minute of a change, with no restart. A gateway whose firmware has no metrics yet answers
 404 and shows as `up == 0`.
+
+## Dashboards
+
+`grafana/gen_dashboards.py` generates the JSON in `grafana/dashboards/`, and Grafana provisions it read-only.
+To change a dashboard, edit the generator and run it again (`python3 grafana/gen_dashboards.py`); Grafana
+reloads the files within 30 s. An edit made in the UI can only be saved as a copy.
 
 ## Networking
 
