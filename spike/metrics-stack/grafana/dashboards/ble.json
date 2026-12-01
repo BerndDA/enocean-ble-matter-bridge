@@ -1222,7 +1222,8 @@
           "sort": "desc"
         }
       },
-      "description": "New measurements (distinct packet IDs); repeated advertisements count once."
+      "description": "New measurements (distinct packet IDs); repeated advertisements count once.",
+      "interval": "5m"
     },
     {
       "type": "timeseries",

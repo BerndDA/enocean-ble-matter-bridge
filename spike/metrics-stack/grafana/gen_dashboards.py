@@ -151,7 +151,13 @@ def timeseries(title, targets, pos, unit=None, stack=False, bars=False, **kw):
     if stack:
         custom["stacking"] = {"mode": "normal"}
     options = {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi", "sort": "desc"}}
-    return panel("timeseries", title, targets, pos, unit=unit, custom=custom, options=options, **kw)
+    p = panel("timeseries", title, targets, pos, unit=unit, custom=custom, options=options, **kw)
+    if bars:
+        # Bars count increase(...[$__interval]) per bar. With the 30 s scrape interval, a window shorter
+        # than about a minute rarely holds the two samples increase() needs and comes out empty, so each
+        # bar covers at least 5 minutes.
+        p["interval"] = "5m"
+    return p
 
 
 def stat(title, targets, pos, unit=None, text_mode="auto", color_mode="value", graph=False, **kw):
