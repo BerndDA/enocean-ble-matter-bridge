@@ -94,11 +94,29 @@ public:
 
 	void Sample(const char *name, long long value, const Labels *labels = nullptr)
 	{
-		if (labels && !labels->Empty()) {
-			Line("%s{%s} %lld", name, labels->Text(), value);
-		} else {
-			Line("%s %lld", name, value);
+		char text[24];
+
+		snprintf(text, sizeof(text), "%lld", value);
+		SampleText(name, text, labels);
+	}
+
+	/* A value in units of 10^-@p decimals, e.g. 2153 with 2 decimals for 21.53 degC. */
+	void Fixed(const char *name, long long value, unsigned decimals, const Labels *labels = nullptr)
+	{
+		unsigned long long scale = 1;
+		const unsigned long long magnitude = value < 0 ? 0ULL - (unsigned long long)value : (unsigned long long)value;
+		char text[32];
+
+		for (unsigned i = 0; i < decimals; i++) {
+			scale *= 10;
 		}
+		if (decimals) {
+			snprintf(text, sizeof(text), "%s%llu.%0*llu", value < 0 ? "-" : "", magnitude / scale, int(decimals),
+				 magnitude % scale);
+		} else {
+			snprintf(text, sizeof(text), "%lld", value);
+		}
+		SampleText(name, text, labels);
 	}
 
 	/* A family with a single sample. */
@@ -126,6 +144,15 @@ public:
 	uint32_t NextLine() const { return mLine; }
 
 private:
+	void SampleText(const char *name, const char *value, const Labels *labels)
+	{
+		if (labels && !labels->Empty()) {
+			Line("%s{%s} %s", name, labels->Text(), value);
+		} else {
+			Line("%s %s", name, value);
+		}
+	}
+
 	void Line(const char *fmt, ...)
 	{
 		if (mFull || mLine++ < mFirstLine) {

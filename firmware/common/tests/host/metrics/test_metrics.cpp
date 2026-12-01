@@ -81,6 +81,21 @@ static void TestFormat()
 	CHECK(m.NextLine() == 4);
 }
 
+static void TestFixed()
+{
+	char buf[256];
+	Metrics m(buf, sizeof(buf), 0);
+
+	m.Fixed("t", 2153, 2);
+	m.Fixed("t", -5, 2);
+	m.Fixed("t", -2153, 2);
+	m.Fixed("v", 2950, 3);
+	m.Fixed("i", 42, 0);
+	m.Fixed("z", 0, 2);
+	buf[m.Length()] = '\0';
+	CHECK(strcmp(buf, "t 21.53\nt -0.05\nt -21.53\nv 2.950\ni 42\nz 0.00\n") == 0);
+}
+
 static void TestChunks()
 {
 	static char whole[8192];
@@ -141,6 +156,7 @@ int main()
 {
 	TestLabels();
 	TestFormat();
+	TestFixed();
 	TestChunks();
 	if (sFailures) {
 		fprintf(stderr, "%d check(s) failed\n", sFailures);
