@@ -16,8 +16,3 @@
   labels:
     instance: enocean
     node: DEA665D1E06465AE
-
-- targets: ["[2001:a61:309f:23fc:32d5:114e:739a:8494]:80"]
-  labels:
-    instance: enocean-dk
-    node: A6AAE203AD74C035
