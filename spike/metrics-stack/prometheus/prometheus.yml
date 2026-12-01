@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 30s
+  scrape_timeout: 10s
+
+scrape_configs:
+  # The gateways' GET /metrics (firmware/common/web/metrics.h). Targets in targets/*.yml,
+  # picked up without a restart.
+  - job_name: gateways
+    metrics_path: /metrics
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/*.yml
+        refresh_interval: 1m
