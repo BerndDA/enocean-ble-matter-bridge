@@ -32,6 +32,7 @@ constexpr uint32_t kSweepMs = 2000;
 enum class State : uint8_t {
 	kFree,
 	kReading,  /* waiting for the end of the request headers */
+	kWaiting,  /* waiting for sJson, which another connection holds */
 	kBuilding, /* the status JSON or a metrics chunk is being written on the Matter thread */
 	kSending,  /* response queued; end of stream sent unless more metrics chunks follow */
 	kClosed,   /* disconnected, to be deinitialized */
@@ -66,8 +67,8 @@ otTcpListener sListener;
 StatusWriter sWriter;
 MetricsWriter sMetricsWriter;
 
-/* One JSON buffer, also for the metrics chunks: a second request while it is in use gets 503 (the
- * page retries, Prometheus scrapes again next time). */
+/* One JSON buffer, also for the metrics chunks. A request while it is in use waits (kWaiting); the
+ * oldest waiting one gets it next. */
 char sJson[CONFIG_GATEWAY_WEB_JSON_BUFFER];
 bool sJsonBusy;
 
@@ -79,11 +80,54 @@ public:
 	~OtLock() { chip::DeviceLayer::ThreadStackMgr().UnlockThreadStack(); }
 };
 
-void ReleaseJson(Connection &c)
+void BuildStatus(intptr_t arg);
+void BuildMetrics(intptr_t arg);
+void SendText(Connection &c, const char *status);
+intptr_t WorkArg(const Connection &c);
+
+/* Has the response for an /api/status or /metrics connection written on the Matter thread. */
+void Build(Connection &c)
+{
+	c.mState = State::kBuilding;
+	if (chip::DeviceLayer::PlatformMgr().ScheduleWork(c.mMetrics ? BuildMetrics : BuildStatus, WorkArg(c)) !=
+	    CHIP_NO_ERROR) {
+		SendText(c, "503 Service Unavailable");
+	}
+}
+
+/* Takes sJson for @p c, or puts it in the queue (kWaiting) if another connection holds it. */
+bool TakeJson(Connection &c)
 {
 	if (c.mHoldsJson) {
-		c.mHoldsJson = false;
-		sJsonBusy = false;
+		return true;
+	}
+	if (sJsonBusy) {
+		c.mState = State::kWaiting;
+		return false;
+	}
+	sJsonBusy = true;
+	c.mHoldsJson = true;
+	return true;
+}
+
+/* Frees sJson if @p c holds it and hands it to the connection that has waited longest. */
+void ReleaseJson(Connection &c)
+{
+	if (!c.mHoldsJson) {
+		return;
+	}
+	c.mHoldsJson = false;
+	sJsonBusy = false;
+
+	Connection *next = nullptr;
+
+	for (auto &w : sConnections) {
+		if (w.mState == State::kWaiting && (!next || w.mStartMs < next->mStartMs)) {
+			next = &w;
+		}
+	}
+	if (next) {
+		Build(*next);
 	}
 }
 
@@ -132,40 +176,35 @@ void SendText(Connection &c, const char *status)
 	Send(c, status, "text/plain", "", status, strlen(status));
 }
 
-/* Matter thread: write the JSON, then answer the connection it was asked for. */
+/* Matter thread: write the JSON, then answer the connection it was asked for. sJson is taken
+ * first; a disconnect while writing releases it, and the generation check below drops the JSON. */
 void BuildStatus(intptr_t arg)
 {
-	bool busy;
-	size_t length = 0;
-
 	{
 		OtLock lock;
-		busy = sJsonBusy;
-		sJsonBusy = true;
+		Connection *c = FromWorkArg(arg);
+
+		if (!c || !TakeJson(*c)) {
+			return;
+		}
 	}
-	if (!busy) {
-		length = sWriter(sJson, sizeof(sJson));
-	}
+
+	const size_t length = sWriter(sJson, sizeof(sJson));
 
 	OtLock lock;
 	Connection *connection = FromWorkArg(arg);
 
 	if (!connection) {
-		if (!busy) {
-			sJsonBusy = false;
-		}
 		return;
 	}
 	Connection &c = *connection;
 
-	if (busy) {
-		SendText(c, "503 Service Unavailable");
-	} else if (length == 0) {
-		sJsonBusy = false;
+	if (length == 0) {
 		LOG_WRN("web: status JSON does not fit in %u bytes", unsigned(sizeof(sJson)));
+		ReleaseJson(c);
 		SendText(c, "500 Internal Server Error");
 	} else {
-		c.mHoldsJson = true;
+		/* Released when the body is acknowledged (OnSendDone) or the connection ends. */
 		Send(c, "200 OK", "application/json", "Cache-Control: no-store\r\n", sJson, length);
 	}
 }
@@ -185,15 +224,10 @@ void BuildMetrics(intptr_t arg)
 			return;
 		}
 		first = !c->mHoldsJson;
-		if (first) {
-			if (sJsonBusy) {
-				SendText(*c, "503 Service Unavailable");
-				return;
-			}
-			/* Held from now on: a disconnect while writing releases it, and the generation check
-			 * below drops the chunk. */
-			sJsonBusy = true;
-			c->mHoldsJson = true;
+		/* Held from now on: a disconnect while writing releases it, and the generation check
+		 * below drops the chunk. */
+		if (!TakeJson(*c)) {
+			return;
 		}
 		firstLine = c->mNextLine;
 	}
@@ -269,16 +303,10 @@ void Respond(Connection &c)
 		Send(c, "200 OK", "text/html; charset=utf-8", "Content-Encoding: gzip\r\nCache-Control: no-cache\r\n",
 		     sPage, sizeof(sPage));
 	} else if (strcmp(path, "/api/status") == 0) {
-		c.mState = State::kBuilding;
-		if (chip::DeviceLayer::PlatformMgr().ScheduleWork(BuildStatus, WorkArg(c)) != CHIP_NO_ERROR) {
-			SendText(c, "503 Service Unavailable");
-		}
+		Build(c);
 	} else if (strcmp(path, "/metrics") == 0 && sMetricsWriter) {
-		c.mState = State::kBuilding;
 		c.mMetrics = true;
-		if (chip::DeviceLayer::PlatformMgr().ScheduleWork(BuildMetrics, WorkArg(c)) != CHIP_NO_ERROR) {
-			SendText(c, "503 Service Unavailable");
-		}
+		Build(c);
 	} else {
 		SendText(c, "404 Not Found");
 	}

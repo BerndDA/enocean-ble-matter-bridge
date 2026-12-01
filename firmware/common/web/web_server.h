@@ -9,7 +9,10 @@
  *   GET /api/status   JSON from the app's writer, which runs on the Matter thread
  *   GET /metrics      Prometheus metrics from the app's metrics writer (metrics.h), sent in chunks
  *                     through the JSON buffer, without Content-Length (the body ends with the
- *                     connection); the page gets 503 while a scrape holds the buffer
+ *                     connection)
+ *
+ * The JSON and the metrics share one buffer: a request while another one holds it waits and is
+ * answered next (oldest first), within the 15 s timeout.
  *
  * One request per connection (Connection: close), CONFIG_GATEWAY_WEB_CONNECTIONS at a time; a
  * connection that is not done after 15 s is dropped. Needs OpenThread built from source with TCP
