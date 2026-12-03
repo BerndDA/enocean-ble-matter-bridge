@@ -56,6 +56,11 @@ target_sources_ifdef(CONFIG_SHELL app PRIVATE ${GATEWAY_COMMON_DIR}/identity/ide
 target_sources_ifdef(CONFIG_GATEWAY_NET_LOG app PRIVATE ${GATEWAY_COMMON_DIR}/netlog/net_log.cpp)
 # PWR and RX LEDs of the EnMT carrier board (common/boards/enmt_carrier.overlay)
 target_sources_ifdef(CONFIG_GATEWAY_STATUS_LEDS app PRIVATE ${GATEWAY_COMMON_DIR}/status_leds/status_leds.cpp)
+# Dimmed LINK and PWR LEDs of the EnMT carrier: LED1, LED3 through PWM1 instead of GPIO (status_leds/led_dim.c)
+if(CONFIG_GATEWAY_LED_DIM)
+  target_sources(app PRIVATE ${GATEWAY_COMMON_DIR}/status_leds/led_dim.c)
+  zephyr_link_libraries(-Wl,--wrap=dk_set_led)
+endif()
 # Status page: the app's src/web/index.html, gzip-compressed at build time and served as is.
 if(CONFIG_GATEWAY_WEB)
   target_sources(app PRIVATE

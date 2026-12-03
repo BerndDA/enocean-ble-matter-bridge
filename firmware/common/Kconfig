@@ -54,6 +54,34 @@ config GATEWAY_STATUS_LEDS
 	  common/boards/nrf52840dk_status_leds.dtsi on the DK). See
 	  status_leds/status_leds.h.
 
+config GATEWAY_LED_DIM
+	bool "Dim the green LINK and red PWR LEDs with PWM (EnMT carrier)"
+	depends on NCS_SAMPLE_MATTER_LEDS
+	default $(dt_nodelabel_exists,link_led_pwm)
+	select PWM
+	help
+	  The carrier's green LED is much brighter than the yellow one, the red
+	  one a bit. "On" for LED1 (LINK) and LED3 (PWR) becomes PWM1 at
+	  GATEWAY_LINK_LED_PERCENT / GATEWAY_PWR_LED_PERCENT duty on their pins,
+	  through a linker wrap of dk_set_led(). On by default when the
+	  devicetree has link_led_pwm and pwr_led_pwm
+	  (common/boards/enmt_carrier.overlay). See status_leds/led_dim.c.
+
+config GATEWAY_LINK_LED_PERCENT
+	int "LINK LED duty when on (%)"
+	depends on GATEWAY_LED_DIM
+	range 1 100
+	default 8
+	help
+	  The bootloader's green LED peaks at the same duty (ENMT_LED_PRIMARY_MAX
+	  in firmware/bootloader/boards/enmt/board.h).
+
+config GATEWAY_PWR_LED_PERCENT
+	int "PWR LED duty when on (%)"
+	depends on GATEWAY_LED_DIM
+	range 1 100
+	default 40
+
 config GATEWAY_NET_LOG
 	bool "Log output over UDP for a receiver on the home network"
 	default y if LOG_MODE_MINIMAL

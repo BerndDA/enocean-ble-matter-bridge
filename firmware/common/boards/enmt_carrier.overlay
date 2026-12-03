@@ -16,6 +16,10 @@
  *                              a pattern per state, see nuki-gateway/src/app_task.cpp)
  *   LED4  the nice!nano's own LED on P0.15 (under the module, not visible in the case)
  * All four blink together during a factory reset (button held 6 s). See common/status_leds/.
+ *
+ * The green LED is much brighter than the yellow one, the red one a bit: "on" for LINK and PWR is
+ * PWM1 at a lower duty on the same pin (link_led_pwm, pwr_led_pwm below; CONFIG_GATEWAY_LED_DIM,
+ * CONFIG_GATEWAY_LINK_LED_PERCENT, CONFIG_GATEWAY_PWR_LED_PERCENT; status_leds/led_dim.c).
  */
 
 /* led0 keeps its label: the board's aliases (led0, mcuboot-led0) point at it. */
@@ -42,11 +46,51 @@
 		};
 	};
 
+	pwmleds_dimmed {
+		compatible = "pwm-leds";
+
+		/* 2 kHz; inverted, since an LED lights with its pin low */
+		link_led_pwm: link_led_pwm {
+			pwms = <&pwm1 0 PWM_USEC(500) PWM_POLARITY_INVERTED>;
+			label = "LINK LED (green), dimmed";
+		};
+
+		pwr_led_pwm: pwr_led_pwm {
+			pwms = <&pwm1 1 PWM_USEC(500) PWM_POLARITY_INVERTED>;
+			label = "PWR LED (red), dimmed";
+		};
+	};
+
 	aliases {
 		led1 = &led_rx;
 		led2 = &led_pwr;
 		led3 = &led_module;
 	};
+};
+
+&pinctrl {
+	pwm1_leds_default: pwm1_leds_default {
+		group1 {
+			psels = <NRF_PSEL(PWM_OUT0, 1, 13)>,
+				<NRF_PSEL(PWM_OUT1, 1, 11)>;
+			nordic,invert;
+		};
+	};
+
+	pwm1_leds_sleep: pwm1_leds_sleep {
+		group1 {
+			psels = <NRF_PSEL(PWM_OUT0, 1, 13)>,
+				<NRF_PSEL(PWM_OUT1, 1, 11)>;
+			low-power-enable;
+		};
+	};
+};
+
+&pwm1 {
+	status = "okay";
+	pinctrl-0 = <&pwm1_leds_default>;
+	pinctrl-1 = <&pwm1_leds_sleep>;
+	pinctrl-names = "default", "sleep";
 };
 
 /*

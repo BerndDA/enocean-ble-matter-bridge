@@ -21,6 +21,11 @@
 #define LED_TERTIARY_PIN  PINNUM(1, 11) // red PWR
 #define LED_TERTIARY      2
 #define LED_STATE_ON      0
+// The green LED is much brighter than the others: it peaks at 8 % duty, like the apps' LINK LED
+// (CONFIG_GATEWAY_LINK_LED_PERCENT, firmware/common/status_leds/led_dim.c)
+#define ENMT_LED_PRIMARY_MAX 20
+// Top to bottom in the lid: red PWR, green LINK, yellow RX
+#define ENMT_SWEEP_ORDER  LED_TERTIARY, LED_PRIMARY, LED_SECONDARY
 
 /*------------------------------------------------------------------*/
 /* BUTTON: FUNC (P1.06 to GND) held while resetting enters the UF2 drive

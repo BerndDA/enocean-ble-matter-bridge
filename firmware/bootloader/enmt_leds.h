@@ -7,7 +7,8 @@
  *
  * The patterns fade, so they can't be mistaken for the app, which only switches its LEDs:
  *   no USB host           red breathes (2 s), e.g. on a charger or before the host enumerates
- *   UF2 drive ready       a light sweeps green → yellow → red → yellow → … (1.6 s per pass)
+ *   UF2 drive ready       a light sweeps along the LEDs and back (1.6 s per pass), in their order
+ *                         on the board (ENMT_SWEEP_ORDER; default green → yellow → red)
  *   writing a .uf2        all three pulse together (0.4 s); then the bootloader starts the app
  *   BLE DFU connected     green breathes (only boards without NO_BLE_OTA, with a SoftDevice)
  *
@@ -23,6 +24,16 @@
 
 #ifndef ENMT_LED_MAX
 #define ENMT_LED_MAX 0xff // peak PWM duty (COUNTERTOP is 0xff)
+#endif
+
+// The LEDs in the order they sit on the board, for the sweep (boards/enmt: red, green, yellow)
+#ifndef ENMT_SWEEP_ORDER
+#define ENMT_SWEEP_ORDER LED_PRIMARY, LED_SECONDARY, LED_TERTIARY
+#endif
+
+// Peak of LED_PRIMARY on its own, e.g. a green LED much brighter than the others (boards/enmt)
+#ifndef ENMT_LED_PRIMARY_MAX
+#define ENMT_LED_PRIMARY_MAX ENMT_LED_MAX
 #endif
 
 enum {
@@ -45,9 +56,10 @@ static uint32_t enmt_triangle(uint32_t millis, uint32_t period) {
   return 256 * phase / half;
 }
 
-// Brightness 0..256 to PWM duty, squared so the fade looks even to the eye.
-static uint16_t enmt_duty(uint32_t level) {
-  uint32_t const duty = level * level * ENMT_LED_MAX / (256 * 256);
+// Brightness 0..256 of an LED to its PWM duty, squared so the fade looks even to the eye.
+static uint16_t enmt_duty(uint32_t led, uint32_t level) {
+  uint32_t const max = led == LED_PRIMARY ? ENMT_LED_PRIMARY_MAX : ENMT_LED_MAX;
+  uint32_t const duty = level * level * max / (256 * 256);
 #if LED_STATE_ON == 1
   return 0xff - duty;
 #else
@@ -56,23 +68,24 @@ static uint16_t enmt_duty(uint32_t level) {
 }
 
 #if LEDS_NUMBER > 2
-// Light position 0..512 (green 0, yellow 256, red 512): each LED fades with its distance to it.
+// Light position 0..512 (first LED of ENMT_SWEEP_ORDER 0, second 256, third 512): each LED fades
+// with its distance to it.
 static void enmt_sweep(uint32_t millis, uint32_t period) {
   uint32_t const pos = 2 * enmt_triangle(millis, period);
   uint32_t const center[3] = {0, 256, 512};
-  uint32_t const led[3] = {LED_PRIMARY, LED_SECONDARY, LED_TERTIARY};
+  uint32_t const led[3] = {ENMT_SWEEP_ORDER};
 
   for (int i = 0; i < 3; i++) {
     uint32_t const dist = pos > center[i] ? pos - center[i] : center[i] - pos;
-    led_pwm_duty_cycle(led[i], enmt_duty(dist < 256 ? 256 - dist : 0));
+    led_pwm_duty_cycle(led[i], enmt_duty(led[i], dist < 256 ? 256 - dist : 0));
   }
 }
 
 static void enmt_breathe(uint32_t millis, uint32_t period, uint32_t lit) {
   uint32_t const level = enmt_triangle(millis, period);
-  led_pwm_duty_cycle(LED_PRIMARY, enmt_duty(lit == LED_PRIMARY ? level : 0));
-  led_pwm_duty_cycle(LED_SECONDARY, enmt_duty(lit == LED_SECONDARY ? level : 0));
-  led_pwm_duty_cycle(LED_TERTIARY, enmt_duty(lit == LED_TERTIARY ? level : 0));
+  led_pwm_duty_cycle(LED_PRIMARY, enmt_duty(LED_PRIMARY, lit == LED_PRIMARY ? level : 0));
+  led_pwm_duty_cycle(LED_SECONDARY, enmt_duty(LED_SECONDARY, lit == LED_SECONDARY ? level : 0));
+  led_pwm_duty_cycle(LED_TERTIARY, enmt_duty(LED_TERTIARY, lit == LED_TERTIARY ? level : 0));
 }
 #else
 // Two pulses of 300 ms, then dark for the rest of the period.
@@ -92,10 +105,10 @@ void led_tick(void) {
       break;
 
     case ENMT_MODE_WRITING: {
-      uint16_t const duty = enmt_duty(enmt_triangle(millis, 400));
-      led_pwm_duty_cycle(LED_PRIMARY, duty);
-      led_pwm_duty_cycle(LED_SECONDARY, duty);
-      led_pwm_duty_cycle(LED_TERTIARY, duty);
+      uint32_t const level = enmt_triangle(millis, 400);
+      led_pwm_duty_cycle(LED_PRIMARY, enmt_duty(LED_PRIMARY, level));
+      led_pwm_duty_cycle(LED_SECONDARY, enmt_duty(LED_SECONDARY, level));
+      led_pwm_duty_cycle(LED_TERTIARY, enmt_duty(LED_TERTIARY, level));
       break;
     }
 
@@ -129,7 +142,7 @@ void led_tick(void) {
       level = enmt_triangle(millis, 2000);
       break;
   }
-  led_pwm_duty_cycle(LED_PRIMARY, enmt_duty(level));
+  led_pwm_duty_cycle(LED_PRIMARY, enmt_duty(LED_PRIMARY, level));
 }
 #else
 #error "enmt_leds.h: LEDS_NUMBER must be 1 or 3"
