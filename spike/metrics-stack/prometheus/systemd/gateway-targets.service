@@ -1,0 +1,12 @@
+# Rewrites targets/gateways.yml with the gateways' current IPv6 addresses (see update_targets.py).
+# Install: set the paths and User, copy both units to /etc/systemd/system, then
+#   sudo systemctl daemon-reload && sudo systemctl enable --now gateway-targets.timer
+[Unit]
+Description=Update the Prometheus gateway targets from mDNS
+After=network-online.target avahi-daemon.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pi
+ExecStart=/usr/bin/python3 /home/pi/dockerfiles/volumes/prometheus/update_targets.py --hosts /home/pi/dockerfiles/volumes/prometheus/gateways.hosts --out /home/pi/dockerfiles/volumes/prometheus/config/targets/gateways.yml

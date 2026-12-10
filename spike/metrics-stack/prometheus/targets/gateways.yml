@@ -1,18 +1,19 @@
-# One entry per gateway: its global IPv6 address (`make hosts` lists them) and port 80.
+# Written by update_targets.py from gateways.hosts: don't edit, change gateways.hosts.
+# One entry per gateway: its global IPv6 address (resolved from <node>.local) and port 80.
 # `instance` replaces the address in the series, `node` is the Matter hostname.
 # Gateways with firmware older than the metrics answer 404 (up == 0).
 
-- targets: ["[2001:a61:309f:23fc:3f39:9822:79cf:104]:80"]
+- targets: ["[2001:a61:3018:27fc:3abd:f80c:a21f:3b59]:80"]
   labels:
     instance: ble
     node: 5AFEFA051DCAF1B4
 
-- targets: ["[2001:a61:309f:23fc:35c4:1de9:103d:ea7d]:80"]
+- targets: ["[2001:a61:3018:27fc:ffb8:d2c4:b754:93f8]:80"]
   labels:
     instance: nuki
     node: 6EDD9D7EA44ECED8
 
-- targets: ["[2001:a61:309f:23fc:8802:88e3:5003:3be1]:80"]
+- targets: ["[2001:a61:3018:27fc:afdd:56b9:c26e:9ac6]:80"]
   labels:
     instance: enocean
     node: DEA665D1E06465AE

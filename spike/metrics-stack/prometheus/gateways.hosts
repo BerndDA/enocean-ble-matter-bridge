@@ -1,0 +1,5 @@
+# The gateways Prometheus scrapes: Matter hostname (mDNS) and the `instance` label.
+# update_targets.py turns this into targets/gateways.yml with the current IPv6 addresses.
+5AFEFA051DCAF1B4  ble
+6EDD9D7EA44ECED8  nuki
+DEA665D1E06465AE  enocean

@@ -22,9 +22,21 @@ lasts about five years.
 
 ## Targets
 
-`prometheus/targets/gateways.yml` lists one global IPv6 address per gateway (`make hosts`). Prometheus reads
-it again within a minute of a change, with no restart. A gateway whose firmware has no metrics yet answers
-404 and shows as `up == 0`.
+Prometheus has no mDNS, and the gateways' global IPv6 addresses change whenever the ISP assigns a new
+prefix. So `prometheus/gateways.hosts` lists each gateway by its Matter hostname (`<node>.local`, see
+`make hosts`) and its `instance` label, and `prometheus/update_targets.py` resolves the names and writes
+`prometheus/targets/gateways.yml`. It rewrites the file only when an address changed, and a gateway that
+doesn't resolve keeps its last address. Prometheus reads the file again within a minute, with no restart. A
+gateway whose firmware has no metrics yet answers 404 and shows as `up == 0`.
+
+```sh
+python3 prometheus/update_targets.py   # after adding a gateway, or after a prefix change
+```
+
+The host's resolver must look up `.local` names over IPv6: on Linux `mdns_minimal` (not `mdns4_minimal`) on
+the `hosts:` line of `/etc/nsswitch.conf` (libnss-mdns + avahi-daemon); macOS does it by itself. On the Pi,
+`prometheus/systemd/` has a service and timer that run the script every minute (install steps in the
+service file).
 
 ## Dashboards
 
