@@ -22,12 +22,14 @@ lasts about five years.
 
 ## Targets
 
-Prometheus has no mDNS, and the gateways' global IPv6 addresses change whenever the ISP assigns a new
-prefix. So `prometheus/gateways.hosts` lists each gateway by its Matter hostname (`<node>.local`, see
-`make hosts`) and its `instance` label, and `prometheus/update_targets.py` resolves the names and writes
-`prometheus/targets/gateways.yml`. It rewrites the file only when an address changed, and a gateway that
-doesn't resolve keeps its last address. Prometheus reads the file again within a minute, with no restart. A
-gateway whose firmware has no metrics yet answers 404 and shows as `up == 0`.
+Prometheus has no mDNS, and the gateways' IPv6 addresses change: the Thread network's routable prefix comes
+from the ISP prefix, which changes, or is a ULA (`fdxx:…`) that a border router makes up when it has none,
+as the HomePod does after a restart. So `prometheus/gateways.hosts` lists each gateway by its Matter
+hostname (`<node>.local`, see `make hosts`) and its `instance` label, and `prometheus/update_targets.py`
+resolves the names and writes `prometheus/targets/gateways.yml`. It rewrites the file only when an address
+changed, and a gateway that doesn't resolve keeps its last address; of several addresses it takes one that
+accepts a connection. Prometheus reads the file again within a minute, with no restart. A gateway whose
+firmware has no metrics yet answers 404 and shows as `up == 0`.
 
 ```sh
 python3 prometheus/update_targets.py   # after adding a gateway, or after a prefix change

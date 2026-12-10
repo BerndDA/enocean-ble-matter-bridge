@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Write targets/gateways.yml from gateways.hosts with each gateway's current global IPv6 address.
+"""Write targets/gateways.yml from gateways.hosts with each gateway's current IPv6 address.
 
-Prometheus can't resolve mDNS names (`<node>.local`), and the gateways' addresses change with the
-ISP prefix. This resolves the names through the system resolver (nss-mdns: `mdns_minimal` in
-/etc/nsswitch.conf; macOS does it by itself) and rewrites the file only when an address changed;
-Prometheus reads it again within a minute. A gateway that doesn't resolve keeps its last address.
+Prometheus can't resolve mDNS names (`<node>.local`), and the gateways' addresses change: the
+Thread network's routable prefix (OMR) is either taken from the ISP prefix, which changes, or a ULA
+that a border router makes up when it has none (seen after a HomePod restart). This resolves the
+names through the system resolver (nss-mdns: `mdns_minimal` in /etc/nsswitch.conf; macOS does it by
+itself) and rewrites the file only when an address changed; Prometheus reads it again within a
+minute. Of several addresses it takes one that accepts a connection on port 80, the current one if
+it still does. A gateway that doesn't resolve keeps its last address.
 
     update_targets.py [--hosts gateways.hosts] [--out targets/gateways.yml]
 """
@@ -16,11 +19,12 @@ import re
 import socket
 import sys
 
+ULA = ipaddress.IPv6Network("fc00::/7")
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 HEADER = """\
 # Written by update_targets.py from gateways.hosts: don't edit, change gateways.hosts.
-# One entry per gateway: its global IPv6 address (resolved from <node>.local) and port 80.
+# One entry per gateway: its IPv6 address (resolved from <node>.local) and port 80.
 # `instance` replaces the address in the series, `node` is the Matter hostname.
 # Gateways with firmware older than the metrics answer 404 (up == 0).
 """
@@ -50,7 +54,7 @@ def previous_addresses(path):
 
 
 def resolve(node):
-    """The node's global IPv6 addresses, or [] if it doesn't resolve."""
+    """The node's routable IPv6 addresses (global and ULA, not link-local), or [] if it doesn't resolve."""
     try:
         infos = socket.getaddrinfo(f"{node.lower()}.local", 80, socket.AF_INET6, socket.SOCK_STREAM)
     except socket.gaierror:
@@ -58,9 +62,26 @@ def resolve(node):
     addrs = []
     for *_, sockaddr in infos:
         ip = ipaddress.IPv6Address(sockaddr[0].split("%")[0])
-        if ip.is_global and str(ip) not in addrs:
+        if (ip.is_global or ip in ULA) and str(ip) not in addrs:
             addrs.append(str(ip))
     return addrs
+
+
+def reachable(addr, timeout=5):
+    try:
+        socket.create_connection((addr, 80), timeout=timeout).close()
+        return True
+    except OSError:
+        return False
+
+
+def pick(addrs, current):
+    """The current address if it still resolves and answers, else the first that answers, else the first."""
+    ordered = ([current] if current in addrs else []) + [a for a in addrs if a != current]
+    for addr in ordered:
+        if reachable(addr):
+            return addr
+    return current if current in addrs else addrs[0]
 
 
 def main():
@@ -73,11 +94,10 @@ def main():
     entries = []
     for node, instance in read_hosts(args.hosts):
         addrs = resolve(node)
-        if old.get(node) in addrs:
-            addr = old[node]  # still valid: keep it, even if the order changed
-        elif addrs:
-            addr = addrs[0]
-            print(f"{instance} ({node}): {old.get(node, 'new')} -> {addr}")
+        if addrs:
+            addr = pick(addrs, old.get(node))
+            if addr != old.get(node):
+                print(f"{instance} ({node}): {old.get(node, 'new')} -> {addr}")
         elif node in old:
             addr = old[node]
             print(f"{instance} ({node}): doesn't resolve, keeping {addr}", file=sys.stderr)
