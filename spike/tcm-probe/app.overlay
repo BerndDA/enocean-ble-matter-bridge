@@ -1,0 +1,10 @@
+/* Linked at 0x1000 like the gateway (EnMT bootloader, no SoftDevice); uart0 left to the probe's registers */
+/delete-node/ &reserved_partition_0;
+/delete-node/ &code_partition;
+/delete-node/ &storage_partition;
+/delete-node/ &boot_partition;
+/ { chosen { zephyr,code-partition = &slot0_partition; }; };
+&flash0 { partitions { ranges; #address-cells = <1>; #size-cells = <1>;
+	slot0_partition: partition@1000 { compatible = "zephyr,mapped-partition"; reg = <0x1000 0xde000>; };
+}; };
+&uart0 { status = "disabled"; };
