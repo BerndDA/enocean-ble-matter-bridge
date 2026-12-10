@@ -1,0 +1,28 @@
+/*
+ * EnMT carrier with an external TCM (EnOcean Pi hat with a TCM 310) on J2 instead of the TCM 515
+ * (`make ... APP=enocean-gateway BOARD=enmt TCM=j2`, on top of common/boards/enmt_carrier.overlay).
+ * uart0 moves from P0.09/P0.10 (TCM 515 pads 20/21) to J2's I2C pads; the TCM 515 must not be
+ * fitted on such a board. R9/R10 (4.7 kOhm to 3.3 V) stay on the lines: harmless, a UART idles high.
+ *
+ *   J2 pad 1  GND        Pi header pin 6
+ *   J2 pad 2  3V3        Pi header pin 1
+ *   J2 pad 3  P0.06 TX   Pi header pin 8  (module RXD)
+ *   J2 pad 4  P0.08 RX   Pi header pin 10 (module TXD)
+ */
+
+&pinctrl {
+	uart0_default: uart0_default {
+		group1 {
+			psels = <NRF_PSEL(UART_TX, 0, 6)>,
+				<NRF_PSEL(UART_RX, 0, 8)>;
+		};
+	};
+
+	uart0_sleep: uart0_sleep {
+		group1 {
+			psels = <NRF_PSEL(UART_TX, 0, 6)>,
+				<NRF_PSEL(UART_RX, 0, 8)>;
+			low-power-enable;
+		};
+	};
+};

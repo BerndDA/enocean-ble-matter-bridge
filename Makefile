@@ -26,6 +26,7 @@ endif
 #   enmt-dk       the enmt build on an nRF52840 DK with the EnMT bootloader (firmware/bootloader,
 #                 enmt_dk): status LEDs on LED1-3, Button 1 as function button, flashed over the
 #                 DK's nRF USB port (firmware/common/boards/enmt_dk.overlay); all apps
+# TCM=j2 with BOARD=enmt APP=enocean-gateway: external TCM (EnOcean Pi hat) on the carrier's J2 pads.
 # An exported BOARD from the shell is ignored.
 ifeq ($(origin BOARD),environment)
 BOARD    := dk
@@ -59,6 +60,23 @@ PORT     ?= $(firstword $(filter-out /dev/cu.usbmodem000683%,$(wildcard /dev/cu.
 BOARD_ARGS := -DEXTRA_DTC_OVERLAY_FILE=$(CURDIR)/firmware/common/boards/enmt_dk.overlay
 else
 $(error BOARD must be dk, promicro, promicro-uf2, enmt or enmt-dk)
+endif
+
+# TCM=j2: EnOcean gateway on the EnMT carrier with an external TCM (EnOcean Pi hat) on J2 instead of
+# the TCM 515 (firmware/enocean-gateway/boards/enmt_tcm_j2.overlay). Own build folders (-enmt-tcm-j2).
+# An exported TCM from the shell is ignored.
+ifeq ($(origin TCM),environment)
+TCM      :=
+endif
+TCM      ?=
+ifeq ($(TCM),j2)
+ifneq ($(BOARD)/$(APP),enmt/enocean-gateway)
+$(error TCM=j2 needs BOARD=enmt APP=enocean-gateway)
+endif
+SUFFIX   := $(SUFFIX)-tcm-j2
+BOARD_ARGS := -DEXTRA_DTC_OVERLAY_FILE="$(CURDIR)/firmware/common/boards/enmt_carrier.overlay;$(CURDIR)/$(APP_DIR)/boards/enmt_tcm_j2.overlay"
+else ifneq ($(TCM),)
+$(error TCM must be empty (TCM 515 on the board) or j2)
 endif
 
 # Flash a build folder: west flash, or for promicro-uf2 the .uf2 copied to the bootloader drive
@@ -128,8 +146,8 @@ define ota_build
 	@$(NCS) west build -p always -b $(TARGET) --sysbuild -d $(1) $(APP_DIR) -- $(2) $(BOARD_ARGS)
 	@grep -q '^CONFIG_GATEWAY_OTA=y' $(1)/$(APP)/zephyr/.config || \
 		{ echo "$(APP) is built without OTA (CONFIG_GATEWAY_OTA): no .ota image"; exit 1; }
-	@cp $(1)/$(APP)/zephyr/matter.ota $(1)/$(APP)-$(OTA_VER)-$(BOARD)$(3).ota
-	@echo "OTA image: $(1)/$(APP)-$(OTA_VER)-$(BOARD)$(3).ota"
+	@cp $(1)/$(APP)/zephyr/matter.ota $(1)/$(APP)-$(OTA_VER)-$(BOARD)$(if $(TCM),-tcm-$(TCM))$(3).ota
+	@echo "OTA image: $(1)/$(APP)-$(OTA_VER)-$(BOARD)$(if $(TCM),-tcm-$(TCM))$(3).ota"
 endef
 
 ota: ## Pristine debug build and its Matter OTA image <app>-<version>-<board>-debug.ota (enmt, enmt-dk)
