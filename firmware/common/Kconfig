@@ -71,10 +71,11 @@ config GATEWAY_LINK_LED_PERCENT
 	int "LINK LED duty when on (%)"
 	depends on GATEWAY_LED_DIM
 	range 1 100
-	default 8
+	default 3
 	help
-	  The bootloader's green LED peaks at the same duty (ENMT_LED_PRIMARY_MAX
-	  in firmware/bootloader/boards/enmt/board.h).
+	  Steady on when connected, so lower than the bootloader's pulsing peak
+	  (about 8 %, ENMT_LED_PRIMARY_MAX in firmware/bootloader/boards/enmt/board.h):
+	  at 8 % the steady LED looked too bright on the carrier.
 
 config GATEWAY_PWR_LED_PERCENT
 	int "PWR LED duty when on (%)"
