@@ -7,6 +7,8 @@ WORKDIR /src
 
 # Dependencies first, so source changes don't rebuild them.
 COPY Cargo.toml Cargo.lock ./
+# Patched matter-controller (Cargo.toml [patch.crates-io])
+COPY vendor ./vendor
 RUN mkdir src && echo 'fn main() {}' > src/main.rs \
     && cargo build --release \
     && rm -rf src

@@ -21,3 +21,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 lto = true
 codegen-units = 1
 strip = true
+
+# matter-controller 0.18.3 with one fix in the OTA provider's serve loop (a late
+# standalone ack after QueryImage aborted the session, so BDX never started);
+# see the "matter-mqtt patch" comment in vendor/matter-controller/src/provider_server.rs.
+[patch.crates-io]
+matter-controller = { path = "vendor/matter-controller" }
