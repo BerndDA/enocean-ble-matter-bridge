@@ -12,4 +12,14 @@ python3 scripts/make-uf2.py -o spike/tcm-probe/build/tcm-probe.uf2 --deploy --po
     spike/tcm-probe/build/tcm-probe/zephyr/zephyr.hex
 ```
 
-Only the app is written (0x1000 on), so the factory data and settings stay. The probe has no shell: double-tap RESET to get back to the ENMTBOOT drive, then flash the gateway again.
+Only the app is written (0x1000 on), so the factory data and settings stay. The probe has no shell, but `b` on its USB console reboots into the ENMTBOOT drive (or double-tap RESET).
+
+**External TCM on J2** (EnOcean Pi hat, see `TCM=j2` in the Makefile): build with `PROBE_J2` to probe P0.06 (TX) / P0.08 (RX) instead, without a reset pulse. It needs `--no-sysbuild`, otherwise the CMake option doesn't reach the app image:
+
+```sh
+west build --no-sysbuild -b promicro_nrf52840/nrf52840/uf2 -d spike/tcm-probe/build-j2 spike/tcm-probe -- -DPROBE_J2=1
+python3 scripts/make-uf2.py -o spike/tcm-probe/build-j2/tcm-probe.uf2 --deploy --port /dev/cu.usbmodem... \
+    spike/tcm-probe/build-j2/zephyr/zephyr.hex
+```
+
+To check a TCM away from the carrier, see `spike/tcm-esp32`.

@@ -6,10 +6,38 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 #include <hal/nrf_gpio.h>
+#include <zephyr/drivers/uart.h>
+#include <zephyr/sys/reboot.h>
 
+/* 'b' on the console: restart into the UF2 drive (GPREGRET 0x57, as `gateway bootloader`) */
+static void check_bootloader_key(void)
+{
+	const struct device *con = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
+	unsigned char c;
+
+	while (uart_poll_in(con, &c) == 0) {
+		if (c == 'b') {
+			printk("Restarting into the UF2 bootloader\n");
+			k_msleep(100);
+			NRF_POWER->GPREGRET = 0x57;
+			sys_reboot(SYS_REBOOT_COLD);
+		}
+	}
+}
+
+#ifdef PROBE_J2
+/* External TCM (EnOcean Pi hat) on J2: pad 3 SDA = nRF TX, pad 4 SCL = nRF RX; no reset line */
+#define PIN_TX  NRF_GPIO_PIN_MAP(0, 6)
+#define PIN_RX  NRF_GPIO_PIN_MAP(0, 8)
+#define PIN_RX_NAME "P0.08 TCM TX"
+#define PIN_TX_NAME "P0.06 TCM RX"
+#else
 #define PIN_TX  NRF_GPIO_PIN_MAP(0, 9)
 #define PIN_RX  NRF_GPIO_PIN_MAP(0, 10)
 #define PIN_RST NRF_GPIO_PIN_MAP(0, 31)
+#define PIN_RX_NAME "P0.10 TCM TX"
+#define PIN_TX_NAME "P0.09 TCM RX"
+#endif
 
 static const uint8_t rd_idbase[] = {0x55, 0x00, 0x01, 0x00, 0x05, 0x70, 0x08, 0x38};
 
@@ -83,11 +111,15 @@ static int uart_try(uint32_t tx, uint32_t rx, uint32_t baud_reg, const char *nam
 int main(void)
 {
 	for (int round = 1;; round++) {
-		k_sleep(K_SECONDS(4));
+		for (int i = 0; i < 40; i++) {
+			check_bootloader_key();
+			k_msleep(100);
+		}
 		printk("\n=== TCM probe, round %d ===\nIdle levels (TCM side drives -> same value with every pull):\n",
 		       round);
-		levels("P0.10 TCM TX", PIN_RX);
-		levels("P0.09 TCM RX", PIN_TX);
+		levels(PIN_RX_NAME, PIN_RX);
+		levels(PIN_TX_NAME, PIN_TX);
+#ifdef PIN_RST
 		levels("P0.31 nRESET", PIN_RST);
 
 		printk("Reset pulse on P0.31 (20 ms low), then 200 ms start-up\n");
@@ -95,10 +127,11 @@ int main(void)
 		nrf_gpio_cfg_output(PIN_RST);
 		k_msleep(20);
 		nrf_gpio_cfg_default(PIN_RST);
+#endif
 		/* The TCM sends nothing unasked after reset (except maybe a CO_READY event): listen */
-		uart_try(PIN_TX, PIN_RX, UART_BAUDRATE_BAUDRATE_Baud57600, "57600, TX P0.09 RX P0.10");
+		uart_try(PIN_TX, PIN_RX, UART_BAUDRATE_BAUDRATE_Baud57600, "57600");
 		uart_try(PIN_TX, PIN_RX, UART_BAUDRATE_BAUDRATE_Baud57600, "57600 again");
-		uart_try(PIN_TX, PIN_RX, UART_BAUDRATE_BAUDRATE_Baud460800, "460800, TX P0.09 RX P0.10");
+		uart_try(PIN_TX, PIN_RX, UART_BAUDRATE_BAUDRATE_Baud460800, "460800");
 		uart_try(PIN_RX, PIN_TX, UART_BAUDRATE_BAUDRATE_Baud57600, "57600 swapped");
 		uart_try(PIN_RX, PIN_TX, UART_BAUDRATE_BAUDRATE_Baud460800, "460800 swapped");
 	}
