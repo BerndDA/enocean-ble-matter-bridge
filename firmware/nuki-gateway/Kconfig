@@ -107,4 +107,9 @@ source "subsys/logging/Kconfig.template.log_config"
 
 endmenu
 
+# The Nuki gateway sits by the front door, where 3 % of steady green was still
+# too bright: a default here wins over the one in common/Kconfig below.
+config GATEWAY_LINK_LED_PERCENT
+	default 1
+
 rsource "../common/Kconfig"
